@@ -35,6 +35,9 @@ impl MapLayoutData {
     /// non-cryptographic content hash and is not an integrity signature.
     pub fn fingerprint(&self)->u64{let mut hash=0xcbf29ce484222325u64;for byte in self.to_json().bytes(){hash^=byte as u64;hash=hash.wrapping_mul(0x100000001b3);}hash}
     pub fn has_same_content(&self,other:&Self)->bool{self.fingerprint()==other.fingerprint()}
+    /// Repair duplicate entity IDs deterministically while preserving the first
+    /// occurrence, returning the number of IDs reassigned.
+    pub fn repair_duplicate_ids(&mut self)->usize{let mut used=std::collections::HashSet::with_capacity(self.entities.len());let mut next=self.entities.iter().map(|e|e.id).max().unwrap_or(0).saturating_add(1);let mut repaired=0;for entity in &mut self.entities{if !used.insert(entity.id){while used.contains(&next){next=next.saturating_add(1);}entity.id=next;used.insert(next);next=next.saturating_add(1);repaired+=1;}}repaired}
     pub fn from_entities(name: impl Into<String>, entities: &[Entity]) -> Self {
         Self { schema_version: Self::CURRENT_VERSION, name: name.into(), entities: entities.iter().enumerate().map(|(index,e)| MapEntityData {
             id: index as u64, name: e.name.clone(), kind: match e.entity_type { EntityType::Standard => "standard", EntityType::DestructibleCrate => "crate", EntityType::WaterBottle => "water_bottle", EntityType::WaterPlane => "water_plane", EntityType::RagdollBone => "ragdoll_bone", EntityType::Structure => "structure" }.into(), tags: Vec::new(),
@@ -138,4 +141,5 @@ fn array_objects(s:&str)->Option<Vec<&str>> { let s=s.trim().strip_prefix('[')?.
  #[test] fn oversized_json_is_rejected_before_parsing(){let input=format!("{{\"schema_version\":1,\"name\":\"{}\",\"entities\":[]}}","x".repeat(32*1024*1024));assert_eq!(MapLayoutData::from_json(&input),Err(MapLayoutError::InvalidJson));}
  #[test] fn layout_fingerprint_tracks_content_deterministically(){let a=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![]};let b=a.clone();assert_eq!(a.fingerprint(),b.fingerprint());assert!(a.has_same_content(&b));let mut changed=b;changed.name="other".into();assert_ne!(a.fingerprint(),changed.fingerprint());assert!(!a.has_same_content(&changed));}
  #[test] fn migration_upgrades_legacy_and_rejects_unknown_versions(){let old=MapLayoutData{schema_version:0,name:"legacy".into(),entities:vec![]};assert_eq!(old.migrate_to_current().unwrap().schema_version,1);let future=MapLayoutData{schema_version:99,name:"future".into(),entities:vec![]};assert_eq!(future.migrate_to_current(),Err(MapLayoutError::UnsupportedVersion(99)));}
+ #[test] fn duplicate_id_repair_is_deterministic_and_preserves_first(){let entity=MapEntityData{id:5,name:"a".into(),kind:"standard".into(),tags:vec![],position:[0.0;3],rotation:[0.0;3],scale:[1.0;3],color:[1.0;4]};let mut data=MapLayoutData{schema_version:1,name:"map".into(),entities:vec![entity.clone(),MapEntityData{name:"b".into(),..entity.clone()},MapEntityData{id:6,name:"c".into(),..entity}]};assert_eq!(data.repair_duplicate_ids(),1);assert_eq!(data.entities.iter().map(|e|e.id).collect::<Vec<_>>(),vec![5,7,6]);}
 }
