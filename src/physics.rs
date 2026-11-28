@@ -132,6 +132,26 @@ impl ParticlePool {
         }
     }
 
+    pub fn spawn_debris_burst(&mut self, origin: Vector3<f32>, count: usize) {
+        use cgmath::InnerSpace;
+        for i in 0..count {
+            if self.droplets.len() >= self.max_particles {
+                break;
+            }
+            let angle = (i as f32) * (std::f32::consts::PI * 2.0 / count as f32);
+            let dir = Vector3::new(angle.cos(), 1.2, angle.sin()).normalize();
+            let vel = dir * (4.5 + (i as f32 % 4.0) * 1.2);
+
+            self.droplets.push(LiquidDroplet {
+                position: origin + Vector3::new(angle.cos() * 0.2, 0.2, angle.sin() * 0.2),
+                velocity: vel,
+                life: 2.2,
+                max_life: 2.2,
+                radius: 0.12, // Larger splinter chunk
+            });
+        }
+    }
+
     pub fn spawn_spray(&mut self, origin: Vector3<f32>, initial_dir: Vector3<f32>, count: usize) {
         use cgmath::InnerSpace;
         for i in 0..count {
@@ -424,6 +444,14 @@ mod tests {
         }
 
         assert!(world.bodies[0].position.y >= 0.5, "Body should be clamped above floor");
+    }
+
+    #[test]
+    fn test_debris_burst_spawning() {
+        let mut pool = ParticlePool::new(50);
+        pool.spawn_debris_burst(Vector3::new(0.0, 2.0, 0.0), 8);
+        assert_eq!(pool.droplets.len(), 8);
+        assert!(pool.droplets[0].velocity.y > 0.0, "Debris chunks should burst upward");
     }
 
     #[test]
