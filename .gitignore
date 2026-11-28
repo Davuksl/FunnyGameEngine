@@ -2,21 +2,24 @@
 **/*.rs.bk
 Cargo.lock
 
-# Python cache & artifacts
+# Python cache & temp files
 __pycache__/
 *.py[cod]
 *$py.class
 *.log
 
-# QA reports & temp test data
-qa/reports/
-qa/benchmarks/
-
-# Agent local prompts & private instructions
+# AI Multi-agent orchestration, reports, boards, & scripts
+# (Keeps the GitHub repo 100% clean engine code only)
+qa/
+tools/
+auto_merge.py
+sentinel_server.py
+start_sentinel.bat
+sentinel_auth.json
+overnight_runner.py
 PROMPTS.md
 *.prompt
 *.prompts
-overnight_runner.py
 
 # IDE & OS files
 .vscode/
