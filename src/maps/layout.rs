@@ -57,26 +57,29 @@ impl MapLayoutData {
         // A deliberately small schema decoder: split at structural delimiters
         // only outside quoted strings, then validate every field and array.
         let fields = object_fields(input.trim()).ok_or(MapLayoutError::InvalidJson)?;
+        if fields.len() != 3 { return Err(MapLayoutError::InvalidJson); }
         let schema_version = fields.get("schema_version").and_then(|s| s.parse().ok()).ok_or(MapLayoutError::InvalidJson)?;
         let name = unquote(fields.get("name").ok_or(MapLayoutError::InvalidJson)?).ok_or(MapLayoutError::InvalidJson)?;
         let raw_entities = fields.get("entities").ok_or(MapLayoutError::InvalidJson)?;
         let chunks = array_objects(raw_entities).ok_or(MapLayoutError::InvalidJson)?;
         let mut entities = Vec::new();
         for chunk in chunks { let f = object_fields(chunk).ok_or(MapLayoutError::InvalidJson)?;
+            if f.len() != 6 { return Err(MapLayoutError::InvalidJson); }
             entities.push(MapEntityData { name: unquote(f.get("name").ok_or(MapLayoutError::InvalidJson)?).ok_or(MapLayoutError::InvalidJson)?, kind: unquote(f.get("kind").ok_or(MapLayoutError::InvalidJson)?).ok_or(MapLayoutError::InvalidJson)?, position: numbers(f.get("position").ok_or(MapLayoutError::InvalidJson)?)?, rotation: numbers(f.get("rotation").ok_or(MapLayoutError::InvalidJson)?)?, scale: numbers(f.get("scale").ok_or(MapLayoutError::InvalidJson)?)?, color: numbers(f.get("color").ok_or(MapLayoutError::InvalidJson)?)? });
         }
         Ok(Self { schema_version, name, entities })
     }
 }
 fn quote(s:&str)->String { format!("\"{}\"", s.chars().flat_map(|c| match c { '"'=>"\\\"".chars().collect::<Vec<_>>(), '\\'=>"\\\\".chars().collect(), '\n'=>"\\n".chars().collect(), '\r'=>"\\r".chars().collect(), '\t'=>"\\t".chars().collect(), c=>vec![c] }).collect::<String>()) }
-fn unquote(s:&str)->Option<String> { let s=s.trim(); if !s.starts_with('"')||!s.ends_with('"'){return None} let mut out=String::new(); let mut it=s[1..s.len()-1].chars(); while let Some(c)=it.next(){ if c=='\\' { out.push(match it.next()? { 'n'=>'\n','r'=>'\r','t'=>'\t','"'=>'"','\\'=>'\\',_=>return None }); } else {out.push(c)} } Some(out) }
+fn unquote(s:&str)->Option<String> { let s=s.trim(); if !s.starts_with('"')||!s.ends_with('"'){return None} let inner=s.get(1..s.len().checked_sub(1)?)?; let mut out=String::new(); let mut it=inner.chars(); while let Some(c)=it.next(){ if c=='\\' { out.push(match it.next()? { 'n'=>'\n','r'=>'\r','t'=>'\t','"'=>'"','\\'=>'\\',_=>return None }); } else if c.is_control(){return None} else {out.push(c)} } Some(out) }
 fn arr<const N:usize>(a:&[f32;N])->String { format!("[{}]",a.iter().map(|v|v.to_string()).collect::<Vec<_>>().join(",")) }
 fn numbers<const N:usize>(s:&str)->Result<[f32;N],MapLayoutError>{ let t=s.trim().strip_prefix('[').and_then(|x|x.strip_suffix(']')).ok_or(MapLayoutError::InvalidJson)?; let v:Vec<f32>=t.split(',').map(|x|x.trim().parse::<f32>().map_err(|_|MapLayoutError::InvalidJson)).collect::<Result<_,_>>()?; v.try_into().map_err(|_|MapLayoutError::InvalidJson) }
-fn object_fields(s:&str)->Option<std::collections::HashMap<String,String>> { let s=s.trim().strip_prefix('{')?.strip_suffix('}')?; let mut map=std::collections::HashMap::new(); for p in split_top(s,',')? { let pair=split_top(p,':')?; if pair.len()!=2{return None} map.insert(unquote(pair[0])?,pair[1].trim().to_string()); } Some(map) }
+fn object_fields(s:&str)->Option<std::collections::HashMap<String,String>> { let s=s.trim().strip_prefix('{')?.strip_suffix('}')?; let mut map=std::collections::HashMap::new(); for p in split_top(s,',')? { let pair=split_top(p,':')?; if pair.len()!=2{return None} let key=unquote(pair[0])?; if map.insert(key,pair[1].trim().to_string()).is_some(){return None} } Some(map) }
 fn split_top(s:&str, delimiter:char)->Option<Vec<&str>> { let mut out=Vec::new();let(mut start,mut depth,mut quoted,mut escaped)=(0,0i32,false,false);for(i,c)in s.char_indices(){if quoted{if escaped{escaped=false}else if c=='\\'{escaped=true}else if c=='"'{quoted=false}}else{match c{'"'=>quoted=true,'['|'{'=>depth+=1,']'|'}'=>depth-=1,d if d==delimiter&&depth==0=>{out.push(s[start..i].trim());start=i+1},_=>{}}}} if quoted||depth!=0{return None} if !s[start..].trim().is_empty(){out.push(s[start..].trim())} Some(out) }
 fn array_objects(s:&str)->Option<Vec<&str>> { let s=s.trim().strip_prefix('[')?.strip_suffix(']')?.trim(); if s.is_empty(){return Some(Vec::new())} split_top(s,',') }
 
 #[cfg(test)] mod tests { use super::*; use crate::model::Entity;
  #[test] fn json_round_trip_preserves_scene_data(){let mut e=Entity::new("crate \"one\"",Vector3::new(1.0,2.0,3.0),Vector3::new(1.0,2.0,1.0),[0.1,0.2,0.3,1.0]);e.rotation=Vector3::new(10.0,20.0,30.0);let data=MapLayoutData::from_entities("test map",&[e]);let decoded=MapLayoutData::from_json(&data.to_json()).unwrap();assert_eq!(decoded,data);assert_eq!(decoded.to_entities().unwrap().len(),1);}
  #[test] fn empty_map_and_bad_version_are_handled(){let d=MapLayoutData{schema_version:1,name:"empty".into(),entities:vec![]};assert_eq!(MapLayoutData::from_json(&d.to_json()).unwrap(),d);let mut bad=d;bad.schema_version=2;assert_eq!(bad.to_entities(),Err(MapLayoutError::UnsupportedVersion(2)));}
+ #[test] fn malformed_and_duplicate_json_keys_are_rejected(){assert_eq!(MapLayoutData::from_json("{\"schema_version\":1,\"schema_version\":1,\"name\":\"x\",\"entities\":[]}"),Err(MapLayoutError::InvalidJson));assert_eq!(MapLayoutData::from_json("{\"schema_version\":1,\"name\":\"\\u263a\",\"entities\":[]}"),Err(MapLayoutError::InvalidJson));}
 }
