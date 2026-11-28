@@ -31,6 +31,17 @@ impl MapLayoutData {
             position: e.position.into(), rotation: e.rotation.into(), scale: e.scale.into(), color: e.color,
         }).collect() }
     }
+    /// Serialize runtime entities to the versioned JSON layout representation.
+    pub fn save_json(name: impl Into<String>, entities: &[Entity]) -> String {
+        Self::from_entities(name, entities).to_json()
+    }
+    /// Parse a layout document and rebuild runtime entities without carrying
+    /// transient physics body indices into the loaded scene.
+    pub fn load_json(input: &str) -> Result<(String, Vec<Entity>), MapLayoutError> {
+        let data = Self::from_json(input)?;
+        let name = data.name.clone();
+        Ok((name, data.to_entities()?))
+    }
     pub fn to_entities(&self) -> Result<Vec<Entity>, MapLayoutError> {
         if self.schema_version != Self::CURRENT_VERSION { return Err(MapLayoutError::UnsupportedVersion(self.schema_version)); }
         self.entities.iter().map(|e| {
@@ -82,4 +93,5 @@ fn array_objects(s:&str)->Option<Vec<&str>> { let s=s.trim().strip_prefix('[')?.
  #[test] fn json_round_trip_preserves_scene_data(){let mut e=Entity::new("crate \"one\"",Vector3::new(1.0,2.0,3.0),Vector3::new(1.0,2.0,1.0),[0.1,0.2,0.3,1.0]);e.rotation=Vector3::new(10.0,20.0,30.0);let data=MapLayoutData::from_entities("test map",&[e]);let decoded=MapLayoutData::from_json(&data.to_json()).unwrap();assert_eq!(decoded,data);assert_eq!(decoded.to_entities().unwrap().len(),1);}
  #[test] fn empty_map_and_bad_version_are_handled(){let d=MapLayoutData{schema_version:1,name:"empty".into(),entities:vec![]};assert_eq!(MapLayoutData::from_json(&d.to_json()).unwrap(),d);let mut bad=d;bad.schema_version=2;assert_eq!(bad.to_entities(),Err(MapLayoutError::UnsupportedVersion(2)));}
  #[test] fn malformed_and_duplicate_json_keys_are_rejected(){assert_eq!(MapLayoutData::from_json("{\"schema_version\":1,\"schema_version\":1,\"name\":\"x\",\"entities\":[]}"),Err(MapLayoutError::InvalidJson));assert_eq!(MapLayoutData::from_json("{\"schema_version\":1,\"name\":\"\\u263a\",\"entities\":[]}"),Err(MapLayoutError::InvalidJson));}
+ #[test] fn convenience_save_and_load_rebuild_entities(){let e=Entity::new("crate",Vector3::new(1.0,2.0,3.0),Vector3::new(0.5,0.5,0.5),[0.2,0.3,0.4,1.0]);let json=MapLayoutData::save_json("workshop",&[e]);let(name,loaded)=MapLayoutData::load_json(&json).unwrap();assert_eq!(name,"workshop");assert_eq!(loaded.len(),1);assert_eq!(loaded[0].name,"crate");assert!(loaded[0].physics_body_index.is_none());}
 }
