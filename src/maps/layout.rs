@@ -29,6 +29,10 @@ pub struct MapValidationIssue { pub entity_index:Option<usize>, pub field:&'stat
 impl MapLayoutData {
     pub const CURRENT_VERSION: u32 = 1;
     pub const MAX_ENTITIES: usize = 100_000;
+    /// Deterministic 64-bit fingerprint for dirty-state checks. This is a
+    /// non-cryptographic content hash and is not an integrity signature.
+    pub fn fingerprint(&self)->u64{let mut hash=0xcbf29ce484222325u64;for byte in self.to_json().bytes(){hash^=byte as u64;hash=hash.wrapping_mul(0x100000001b3);}hash}
+    pub fn has_same_content(&self,other:&Self)->bool{self.fingerprint()==other.fingerprint()}
     pub fn from_entities(name: impl Into<String>, entities: &[Entity]) -> Self {
         Self { schema_version: Self::CURRENT_VERSION, name: name.into(), entities: entities.iter().map(|e| MapEntityData {
             name: e.name.clone(), kind: match e.entity_type { EntityType::Standard => "standard", EntityType::DestructibleCrate => "crate", EntityType::WaterBottle => "water_bottle", EntityType::WaterPlane => "water_plane", EntityType::RagdollBone => "ragdoll_bone", EntityType::Structure => "structure" }.into(),
@@ -123,4 +127,5 @@ fn array_objects(s:&str)->Option<Vec<&str>> { let s=s.trim().strip_prefix('[')?.
  #[test] fn invalid_scene_metadata_and_duplicate_names_are_rejected(){let base=MapEntityData{name:"same".into(),kind:"standard".into(),position:[0.0;3],rotation:[0.0;3],scale:[1.0;3],color:[1.0;4]};let mut data=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![base.clone(),MapEntityData{name:"SAME".into(),..base}]};assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));data.entities.pop();data.entities[0].color[2]=1.1;assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));data.entities[0].color[2]=0.5;data.name=" ".into();assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));}
  #[test] fn validation_reports_multiple_entity_errors_in_order(){let data=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![MapEntityData{name:"bad".into(),kind:"unknown".into(),position:[f32::NAN,0.0,0.0],rotation:[0.0;3],scale:[0.0,1.0,1.0],color:[2.0,0.0,0.0,1.0]}]};let issues=data.validate();assert!(issues.iter().any(|i|i.entity_index==Some(0)&&i.field=="kind"));assert!(issues.iter().any(|i|i.field=="position"));assert!(issues.iter().any(|i|i.field=="scale"));assert!(issues.iter().any(|i|i.field=="color"));}
  #[test] fn oversized_json_is_rejected_before_parsing(){let input=format!("{{\"schema_version\":1,\"name\":\"{}\",\"entities\":[]}}","x".repeat(32*1024*1024));assert_eq!(MapLayoutData::from_json(&input),Err(MapLayoutError::InvalidJson));}
+ #[test] fn layout_fingerprint_tracks_content_deterministically(){let a=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![]};let b=a.clone();assert_eq!(a.fingerprint(),b.fingerprint());assert!(a.has_same_content(&b));let mut changed=b;changed.name="other".into();assert_ne!(a.fingerprint(),changed.fingerprint());assert!(!a.has_same_content(&changed));}
 }
