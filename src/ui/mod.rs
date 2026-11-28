@@ -7,3 +7,4 @@ pub mod selection;
 pub mod viewport;
 pub mod snapping;
 pub mod pivot;
+pub mod groups;
