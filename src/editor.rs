@@ -406,6 +406,8 @@ impl EditorState {
                             if b.is_destructible {
                                 b.health -= 50.0;
                                 if b.health <= 0.0 {
+                                    // Burst splinter chunks into physics world
+                                    physics.particles.spawn_debris_burst(b.position, 12);
                                     // Destroy crate effect: shrink scale
                                     if let Some(e_idx) = b.entity_index {
                                         if e_idx < entities.len() {
