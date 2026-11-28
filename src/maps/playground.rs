@@ -5,6 +5,18 @@ use crate::types::MapGenerator;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlaygroundPreset { CratePyramid, RagdollDropPoints, LiquidBottleCluster, RampObstacleCourse }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PresetDescriptor { pub id: &'static str, pub label: &'static str, pub preset: PlaygroundPreset }
+
+pub const PRESET_CATALOG: [PresetDescriptor; 4] = [
+    PresetDescriptor { id: "crate-pyramid", label: "Crate Pyramid", preset: PlaygroundPreset::CratePyramid },
+    PresetDescriptor { id: "ragdoll-drops", label: "Ragdoll Drop Points", preset: PlaygroundPreset::RagdollDropPoints },
+    PresetDescriptor { id: "liquid-cluster", label: "Liquid Bottle Cluster", preset: PlaygroundPreset::LiquidBottleCluster },
+    PresetDescriptor { id: "ramp-obstacles", label: "Ramp Obstacle Course", preset: PlaygroundPreset::RampObstacleCourse },
+];
+
+pub fn preset_by_id(id: &str) -> Option<PlaygroundPreset> { PRESET_CATALOG.iter().find(|entry| entry.id == id).map(|entry| entry.preset) }
+
 pub fn spawn_preset(preset: PlaygroundPreset, origin: Vector3<f32>) -> Vec<Entity> {
     match preset {
         PlaygroundPreset::CratePyramid => { let mut out=Vec::new();let mut row=0;for y in 0..4 { for x in 0..(4-y) { out.push(Entity::new_with_type(&format!("Preset_Crate_{row}"),origin+Vector3::new((x as f32-(3-y) as f32/2.0)*1.2,0.6+y as f32*1.2,0.0),Vector3::new(0.55,0.55,0.55),[0.72,0.52,0.35,1.0],EntityType::DestructibleCrate));row+=1; }} out },
@@ -22,4 +34,4 @@ pub fn spawn_preset(preset: PlaygroundPreset, origin: Vector3<f32>) -> Vec<Entit
 pub struct PlaygroundMap;
 impl MapGenerator for PlaygroundMap { fn map_name(&self)->&'static str { "GM Construct Playground" } fn build_dimensions(&self)->(f32,f32){(56.0,56.0)} }
 
-#[cfg(test)] mod tests { use super::*; #[test] fn presets_have_expected_counts_and_categories(){let o=Vector3::new(0.0,0.0,0.0);let crates=spawn_preset(PlaygroundPreset::CratePyramid,o);assert_eq!(crates.len(),10);assert!(crates.iter().all(|e|e.entity_type==EntityType::DestructibleCrate));assert_eq!(spawn_preset(PlaygroundPreset::RagdollDropPoints,o).len(),5);assert_eq!(spawn_preset(PlaygroundPreset::LiquidBottleCluster,o).len(),9);} #[test] fn obstacle_course_contains_ramp_hurdles_and_stairs(){let course=spawn_preset(PlaygroundPreset::RampObstacleCourse,Vector3::new(0.0,0.0,0.0));assert_eq!(course.len(),8);assert!(course.iter().any(|e|e.name.contains("Ramp")));assert!(course.iter().any(|e|e.name.contains("Hurdle")));assert!(course.iter().any(|e|e.name.contains("Stair")));} }
+#[cfg(test)] mod tests { use super::*; #[test] fn presets_have_expected_counts_and_categories(){let o=Vector3::new(0.0,0.0,0.0);let crates=spawn_preset(PlaygroundPreset::CratePyramid,o);assert_eq!(crates.len(),10);assert!(crates.iter().all(|e|e.entity_type==EntityType::DestructibleCrate));assert_eq!(spawn_preset(PlaygroundPreset::RagdollDropPoints,o).len(),5);assert_eq!(spawn_preset(PlaygroundPreset::LiquidBottleCluster,o).len(),9);} #[test] fn obstacle_course_contains_ramp_hurdles_and_stairs(){let course=spawn_preset(PlaygroundPreset::RampObstacleCourse,Vector3::new(0.0,0.0,0.0));assert_eq!(course.len(),8);assert!(course.iter().any(|e|e.name.contains("Ramp")));assert!(course.iter().any(|e|e.name.contains("Hurdle")));assert!(course.iter().any(|e|e.name.contains("Stair")));} #[test] fn catalog_ids_are_unique_and_resolvable(){let mut ids=PRESET_CATALOG.iter().map(|d|d.id).collect::<Vec<_>>();ids.sort_unstable();ids.dedup();assert_eq!(ids.len(),PRESET_CATALOG.len());for descriptor in PRESET_CATALOG{assert_eq!(preset_by_id(descriptor.id),Some(descriptor.preset));}assert_eq!(preset_by_id("missing"),None);} }
