@@ -108,6 +108,8 @@ pub struct CameraController {
     pub rotate_horizontal: f32,
     pub rotate_vertical: f32,
     pub active: bool,
+    pub trauma: f32, // Screen shake trauma level (0.0 to 1.0)
+    pub trauma_timer: f32,
 }
 
 impl CameraController {
@@ -126,7 +128,13 @@ impl CameraController {
             rotate_horizontal: 0.0,
             rotate_vertical: 0.0,
             active: true,
+            trauma: 0.0,
+            trauma_timer: 0.0,
         }
+    }
+
+    pub fn add_trauma(&mut self, amount: f32) {
+        self.trauma = (self.trauma + amount).clamp(0.0, 1.0);
     }
 
     pub fn process_keyboard(&mut self, keycode: PhysicalKey, state: ElementState) -> bool {
@@ -203,6 +211,18 @@ impl CameraController {
         // Mouse rotation
         camera.yaw += Rad(self.rotate_horizontal) * self.sensitivity * dt;
         camera.pitch += Rad(-self.rotate_vertical) * self.sensitivity * dt;
+
+        // Apply procedural trauma screen shake (decaying non-linear shake)
+        if self.trauma > 0.001 {
+            self.trauma_timer += dt * 35.0;
+            let shake = self.trauma * self.trauma;
+            let yaw_offset = (self.trauma_timer * 1.3).sin() * 0.015 * shake;
+            let pitch_offset = (self.trauma_timer * 1.7).cos() * 0.012 * shake;
+            camera.yaw += Rad(yaw_offset);
+            camera.pitch += Rad(pitch_offset);
+            // Linear trauma decay
+            self.trauma = (self.trauma - dt * 0.9).max(0.0);
+        }
 
         self.rotate_horizontal = 0.0;
         self.rotate_vertical = 0.0;

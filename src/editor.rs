@@ -357,6 +357,7 @@ impl EditorState {
                     ui.separator();
                     ui.label("💥 Interactive Physics Actions:");
                     if ui.button("💣 Explosive Blast (Disperse Objects)").clicked() {
+                        controller.add_trauma(0.75); // Cinematic screen shake on explosion
                         let cam_pos = cgmath::Vector3::new(camera.position.x, camera.position.y, camera.position.z);
                         for body in physics.bodies.iter_mut() {
                             if body.mass > 0.0 {
