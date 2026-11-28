@@ -3,16 +3,23 @@ use cgmath::Vector3;
 use crate::types::MapGenerator;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlaygroundPreset { CratePyramid, RagdollDropPoints, LiquidBottleCluster }
+pub enum PlaygroundPreset { CratePyramid, RagdollDropPoints, LiquidBottleCluster, RampObstacleCourse }
 
 pub fn spawn_preset(preset: PlaygroundPreset, origin: Vector3<f32>) -> Vec<Entity> {
     match preset {
         PlaygroundPreset::CratePyramid => { let mut out=Vec::new();let mut row=0;for y in 0..4 { for x in 0..(4-y) { out.push(Entity::new_with_type(&format!("Preset_Crate_{row}"),origin+Vector3::new((x as f32-(3-y) as f32/2.0)*1.2,0.6+y as f32*1.2,0.0),Vector3::new(0.55,0.55,0.55),[0.72,0.52,0.35,1.0],EntityType::DestructibleCrate));row+=1; }} out },
         PlaygroundPreset::RagdollDropPoints => (0..5).map(|i|Entity::new_with_type(&format!("Ragdoll_Drop_{}",i+1),origin+Vector3::new(i as f32*2.0,8.0,0.0),Vector3::new(0.4,0.8,0.4),[0.25,0.45,0.9,1.0],EntityType::RagdollBone)).collect(),
         PlaygroundPreset::LiquidBottleCluster => (0..9).map(|i|Entity::new_with_type(&format!("Liquid_Bottle_{}",i+1),origin+Vector3::new((i%3) as f32*0.9,0.8,(i/3) as f32*0.9),Vector3::new(0.3,0.7,0.3),[0.25,0.8,0.95,0.82],EntityType::WaterBottle)).collect(),
+        PlaygroundPreset::RampObstacleCourse => {
+            let mut course = Vec::new();
+            course.push(Entity::new_with_type("Course_Approach_Ramp", origin + Vector3::new(0.0, 0.65, -5.0), Vector3::new(2.0, 0.25, 4.0), [0.35, 0.68, 0.78, 1.0], EntityType::Structure));
+            for i in 0..3 { course.push(Entity::new_with_type(&format!("Course_Hurdle_{}", i + 1), origin + Vector3::new(if i % 2 == 0 { -1.0 } else { 1.0 }, 0.45 + i as f32 * 0.15, -1.0 + i as f32 * 2.0), Vector3::new(0.35, 0.45 + i as f32 * 0.15, 0.35), [0.88, 0.56, 0.32, 1.0], EntityType::Structure)); }
+            for i in 0..4 { course.push(Entity::new_with_type(&format!("Course_Stair_{}", i + 1), origin + Vector3::new(0.0, 0.2 + i as f32 * 0.4, 3.0 + i as f32 * 0.8), Vector3::new(2.0, 0.2 + i as f32 * 0.2, 0.45), [0.74, 0.76, 0.78, 1.0], EntityType::Structure)); }
+            course
+        }
     }
 }
 pub struct PlaygroundMap;
 impl MapGenerator for PlaygroundMap { fn map_name(&self)->&'static str { "GM Construct Playground" } fn build_dimensions(&self)->(f32,f32){(56.0,56.0)} }
 
-#[cfg(test)] mod tests { use super::*; #[test] fn presets_have_expected_counts_and_categories(){let o=Vector3::new(0.0,0.0,0.0);let crates=spawn_preset(PlaygroundPreset::CratePyramid,o);assert_eq!(crates.len(),10);assert!(crates.iter().all(|e|e.entity_type==EntityType::DestructibleCrate));assert_eq!(spawn_preset(PlaygroundPreset::RagdollDropPoints,o).len(),5);assert_eq!(spawn_preset(PlaygroundPreset::LiquidBottleCluster,o).len(),9);} }
+#[cfg(test)] mod tests { use super::*; #[test] fn presets_have_expected_counts_and_categories(){let o=Vector3::new(0.0,0.0,0.0);let crates=spawn_preset(PlaygroundPreset::CratePyramid,o);assert_eq!(crates.len(),10);assert!(crates.iter().all(|e|e.entity_type==EntityType::DestructibleCrate));assert_eq!(spawn_preset(PlaygroundPreset::RagdollDropPoints,o).len(),5);assert_eq!(spawn_preset(PlaygroundPreset::LiquidBottleCluster,o).len(),9);} #[test] fn obstacle_course_contains_ramp_hurdles_and_stairs(){let course=spawn_preset(PlaygroundPreset::RampObstacleCourse,Vector3::new(0.0,0.0,0.0));assert_eq!(course.len(),8);assert!(course.iter().any(|e|e.name.contains("Ramp")));assert!(course.iter().any(|e|e.name.contains("Hurdle")));assert!(course.iter().any(|e|e.name.contains("Stair")));} }
