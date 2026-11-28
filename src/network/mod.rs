@@ -10,6 +10,7 @@ pub mod prediction;
 pub mod interpolation;
 pub mod delta_compression;
 pub mod connection;
+pub mod interest;
 
 use cgmath::Vector3;
 use crate::types::{EntityCategory, NetworkSyncPacket};
