@@ -3,3 +3,4 @@ pub mod editor_ui;
 pub mod gizmo;
 pub mod hierarchy;
 pub mod physics_debug;
+pub mod selection;
