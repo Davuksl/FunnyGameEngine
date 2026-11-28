@@ -20,7 +20,7 @@ FunnyGameEngine is built with Rust and WGPU, utilizing a modular subsystem desig
   - RTX CUDA / RT Simulation: Contact ambient occlusion, GGX microfacet specular reflections, and edge chromatic rim calculations.
   - Cycles Blender Path-Tracing Mode: Multi-bounce diffuse global illumination approximation with warm ground bounce and filmic tone mapping.
   - AMD FidelityFX RT: High-contrast raytraced highlights.
-- **Rubikon-Style Physics Engine**: Multi-substep numerical solver supporting rigid-body dynamics, restitution, surface friction, articulated ragdoll distance constraints, and contact repulsion.
+- **Native Multi-Substep Physics Engine**: Multi-substep numerical solver supporting rigid-body dynamics, restitution, surface friction, articulated ragdoll distance constraints, and contact repulsion.
 - **Interactive Shaders & Materials**: Volumetric animated water surface shader and liquid container simulation with dynamic leak mechanics.
 - **Integrated Engine Editor**: Real-time scene hierarchy outliner, entity transform inspector, material RGB/alpha editors, lighting parameters, and runtime performance profiling.
 

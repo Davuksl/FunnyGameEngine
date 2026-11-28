@@ -72,8 +72,7 @@ impl RigidBody {
     }
 }
 
-// Distance constraint for Rubikon-style Ragdoll joints
-#[derive(Debug, Clone)]
+// Distance constraint for articulated Ragdoll joints
 pub struct JointConstraint {
     pub body_a: usize,
     pub body_b: usize,
@@ -88,7 +87,7 @@ pub struct Ragdoll {
     pub joints: Vec<JointConstraint>,
 }
 
-pub struct RubikonPhysicsWorld {
+pub struct FunnyPhysicsWorld {
     pub bodies: Vec<RigidBody>,
     pub ragdolls: Vec<Ragdoll>,
     pub gravity: Vector3<f32>,
@@ -96,7 +95,7 @@ pub struct RubikonPhysicsWorld {
     pub enabled: bool,
 }
 
-impl RubikonPhysicsWorld {
+impl FunnyPhysicsWorld {
     pub fn new() -> Self {
         Self {
             bodies: Vec::new(),
@@ -115,7 +114,7 @@ impl RubikonPhysicsWorld {
         // WARNING: Do not touch sub_steps = 4. 
         // 3 causes ragdolls to achieve quantum tunneling into the backrooms.
         // 5 causes frametime to look like a mountain range on a CRT monitor.
-        // 4 is the sacred number handed down by ancient Rubikon engineers.
+        // 4 is the sacred number handed down by ancient engine engineers.
         let sub_steps = 4;
         let sub_dt = (dt.min(0.05)) / sub_steps as f32;
 

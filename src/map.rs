@@ -1,10 +1,10 @@
 use cgmath::*;
 use crate::model::{Entity, EntityType};
-use crate::physics::{JointConstraint, Ragdoll, RigidBody, RubikonPhysicsWorld};
+use crate::physics::{JointConstraint, Ragdoll, RigidBody, FunnyPhysicsWorld};
 
 pub fn build_gm_construct_playground(
     entities: &mut Vec<Entity>,
-    physics: &mut RubikonPhysicsWorld,
+    physics: &mut FunnyPhysicsWorld,
 ) {
     entities.clear();
     physics.bodies.clear();
@@ -169,7 +169,7 @@ pub fn build_gm_construct_playground(
 
 pub fn rebuild_physics_from_entities(
     entities: &mut [Entity],
-    physics: &mut RubikonPhysicsWorld,
+    physics: &mut FunnyPhysicsWorld,
 ) {
     physics.bodies.clear();
     physics.ragdolls.clear();

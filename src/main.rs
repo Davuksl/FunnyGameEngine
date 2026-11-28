@@ -20,7 +20,7 @@ use editor::EditorState;
 use light::{LightSettings, LightUniform};
 use map::{build_gm_construct_playground, rebuild_physics_from_entities};
 use model::{Entity, InstanceRaw, Mesh, Vertex};
-use physics::RubikonPhysicsWorld;
+use physics::FunnyPhysicsWorld;
 
 struct EngineState {
     surface: wgpu::Surface<'static>,
@@ -48,8 +48,8 @@ struct EngineState {
     entities: Vec<Entity>,
     instance_buffer: wgpu::Buffer,
     instance_buffer_capacity: usize,
-    // Rubikon Physics
-    physics: RubikonPhysicsWorld,
+    // Physics
+    physics: FunnyPhysicsWorld,
     need_rebuild_physics: bool,
     // Editor UI
     editor: EditorState,
@@ -199,7 +199,7 @@ impl EngineState {
         // 4. Mesh & Build GM Construct Playground
         let cube_mesh = Mesh::new_cube(&device);
         let mut entities = Vec::new();
-        let mut physics = RubikonPhysicsWorld::new();
+        let mut physics = FunnyPhysicsWorld::new();
         build_gm_construct_playground(&mut entities, &mut physics);
 
         let initial_capacity = 256;
@@ -374,7 +374,7 @@ impl EngineState {
             self.need_rebuild_physics = false;
         }
 
-        // Step Rubikon Physics
+        // Step Physics
         self.physics.step(dt);
 
         // Sync physics transforms back to entities

@@ -2,7 +2,7 @@ use cgmath::InnerSpace;
 use crate::light::{LightSettings, RenderMode};
 use crate::model::{Entity, EntityType};
 use crate::camera::{Camera, CameraController};
-use crate::physics::RubikonPhysicsWorld;
+use crate::physics::FunnyPhysicsWorld;
 
 pub struct EditorState {
     pub selected_entity_index: Option<usize>,
@@ -38,7 +38,7 @@ impl EditorState {
         lights: &mut LightSettings,
         camera: &mut Camera,
         controller: &mut CameraController,
-        physics: &mut RubikonPhysicsWorld,
+        physics: &mut FunnyPhysicsWorld,
         need_rebuild_physics: &mut bool,
     ) {
         // Top menu / header
@@ -50,7 +50,7 @@ impl EditorState {
                 ui.checkbox(&mut self.show_hierarchy, "Hierarchy");
                 ui.checkbox(&mut self.show_inspector, "Inspector");
                 ui.checkbox(&mut self.show_lighting, "Lighting & Render Mode");
-                ui.checkbox(&mut self.show_physics_panel, "Rubikon Physics");
+                ui.checkbox(&mut self.show_physics_panel, "Physics Engine");
                 ui.checkbox(&mut self.show_controls_help, "Controls Guide");
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -300,7 +300,7 @@ impl EditorState {
                 .default_pos([16.0, 420.0])
                 .default_size([320.0, 360.0])
                 .show(ctx, |ui| {
-                    ui.label("🎮 Render Engine Mode (Unreal 7 / Cycles / RTX):");
+                    ui.label("🎮 Render Engine Mode (Custom Multi-Profile Engine):");
                     ui.horizontal_wrapped(|ui| {
                         ui.selectable_value(&mut lights.render_mode, RenderMode::Normal, "Classic Raster");
                         ui.selectable_value(&mut lights.render_mode, RenderMode::RtxCuda, "RTX (CUDA / RT)");
@@ -345,9 +345,9 @@ impl EditorState {
                 });
         }
 
-        // Rubikon Physics Panel
+        // Physics Panel
         if self.show_physics_panel {
-            egui::Window::new("⚙️ Rubikon Physics Playground")
+            egui::Window::new("⚙️ Physics Engine Playground")
                 .default_pos([960.0, 48.0])
                 .default_size([300.0, 320.0])
                 .show(ctx, |ui| {

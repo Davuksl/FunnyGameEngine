@@ -112,7 +112,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     } else if (is_glass) {
         // Glass Bottle with internal liquid meniscus approximation
         // Hey Codex (Maps & UI dev): Can you add a funny neon label on the giant water bottle?
-        // Like "Dr. Breen's Private Reserve (Do Not Drink The Water)"
+        // Like "Funny Springs Pure Water (Do Not Drink The Water)"
         let fresnel = pow(1.0 - max(dot(normal, view_dir), 0.0), 2.5);
         base_color = mix(in.color.rgb, vec3<f32>(0.9, 0.98, 1.0), fresnel * 0.6);
     }

@@ -104,7 +104,7 @@ YOUR DEVELOPMENT TASKS (Execute in sequence):
 
 ---
 
-## 🤖 4. Antigravity (Graphics Shaders & Rubikon Physics Engine)
+## 🤖 4. Antigravity (Graphics Shaders & Native Physics Engine)
 **Worktree Directory**: `../project-core`  
 **Branch**: `feat/core`  
 **Permitted Write Folders**: `/src/core/`, `/src/physics/`, `/src/shaders/`  
@@ -127,7 +127,7 @@ YOUR DEVELOPMENT TASKS:
 2. In `/src/physics/`:
    - Add continuous collision detection (CCD) for fast-moving projectiles.
    - Implement rigid-body sleep stabilization to eliminate jitter on resting crates.
-   - Improve the Rubikon constraint solver for complex multi-joint ragdolls.
+   - Improve the native constraint solver for complex multi-joint ragdolls.
 3. Write unit tests for physics constraints and shader uniform buffers.
 4. Verify by running `cargo check --all-targets` and `cargo test`.
 5. Once all tests pass cleanly, commit your work: `git commit -m "feat(core): implement SSAO pass and CCD physics solver"`.
