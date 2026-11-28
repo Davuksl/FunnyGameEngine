@@ -15,7 +15,7 @@ pub enum RenderModeType {
     AmdFidelityFx = 3,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum EntityCategory {
     Standard,
     DestructibleCrate,
