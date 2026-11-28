@@ -109,9 +109,79 @@ pub struct Ragdoll {
     pub joints: Vec<JointConstraint>,
 }
 
+#[derive(Debug, Clone)]
+pub struct LiquidDroplet {
+    pub position: Vector3<f32>,
+    pub velocity: Vector3<f32>,
+    pub life: f32, // Remaining lifetime in seconds
+    pub max_life: f32,
+    pub radius: f32,
+}
+
+#[derive(Debug, Clone)]
+pub struct ParticlePool {
+    pub droplets: Vec<LiquidDroplet>,
+    pub max_particles: usize,
+}
+
+impl ParticlePool {
+    pub fn new(max_particles: usize) -> Self {
+        Self {
+            droplets: Vec::with_capacity(max_particles),
+            max_particles,
+        }
+    }
+
+    pub fn spawn_spray(&mut self, origin: Vector3<f32>, initial_dir: Vector3<f32>, count: usize) {
+        use cgmath::InnerSpace;
+        for i in 0..count {
+            if self.droplets.len() >= self.max_particles {
+                break;
+            }
+            let spread_x = (i as f32 * 13.37).sin() * 0.4;
+            let spread_z = (i as f32 * 27.19).cos() * 0.4;
+            let vel = (initial_dir + Vector3::new(spread_x, 0.5, spread_z)).normalize() * (3.0 + (i as f32 % 3.0) * 1.5);
+
+            self.droplets.push(LiquidDroplet {
+                position: origin,
+                velocity: vel,
+                life: 1.8,
+                max_life: 1.8,
+                radius: 0.08,
+            });
+        }
+    }
+
+    pub fn update(&mut self, dt: f32, floor_y: f32) {
+        let gravity = Vector3::new(0.0, -14.0, 0.0);
+        let mut i = 0;
+        while i < self.droplets.len() {
+            self.droplets[i].life -= dt;
+            if self.droplets[i].life <= 0.0 {
+                self.droplets.swap_remove(i);
+                continue;
+            }
+
+            self.droplets[i].velocity += gravity * dt;
+            let vel = self.droplets[i].velocity;
+            self.droplets[i].position += vel * dt;
+
+            // Floor bounce & friction
+            if self.droplets[i].position.y < floor_y + self.droplets[i].radius {
+                self.droplets[i].position.y = floor_y + self.droplets[i].radius;
+                self.droplets[i].velocity.y = -self.droplets[i].velocity.y * 0.25;
+                self.droplets[i].velocity.x *= 0.7;
+                self.droplets[i].velocity.z *= 0.7;
+            }
+            i += 1;
+        }
+    }
+}
+
 pub struct FunnyPhysicsWorld {
     pub bodies: Vec<RigidBody>,
     pub ragdolls: Vec<Ragdoll>,
+    pub particles: ParticlePool,
     pub gravity: Vector3<f32>,
     pub floor_y: f32,
     pub enabled: bool,
@@ -122,6 +192,7 @@ impl FunnyPhysicsWorld {
         Self {
             bodies: Vec::new(),
             ragdolls: Vec::new(),
+            particles: ParticlePool::new(1024),
             gravity: Vector3::new(0.0, -18.0, 0.0),
             floor_y: 0.0,
             enabled: true,
@@ -136,6 +207,19 @@ impl FunnyPhysicsWorld {
         // WARNING: Do not touch sub_steps = 4. 
         // 3 causes ragdolls to achieve quantum tunneling into the backrooms.
         // 5 causes frametime to look like a mountain range on a CRT monitor.
+        // 4 is the sacred number handed down by ancient engine engineers.
+        // Update active liquid spray particles
+        self.particles.update(dt, self.floor_y);
+
+        // Spawn particles from leaking bottles
+        let leaking_sources: Vec<(Vector3<f32>, Vector3<f32>)> = self.bodies.iter()
+            .filter(|b| b.is_water_bottle && b.is_leaking && b.liquid_level > 0.0)
+            .map(|b| (b.position, Vector3::new(0.0, -1.0, 0.0)))
+            .collect();
+
+        for (pos, dir) in leaking_sources {
+            self.particles.spawn_spray(pos, dir, 2);
+        }
         // 4 is the sacred number handed down by ancient engine engineers.
         let sub_steps = 4;
         let sub_dt = (dt.min(0.05)) / sub_steps as f32;
@@ -340,6 +424,17 @@ mod tests {
         }
 
         assert!(world.bodies[0].position.y >= 0.5, "Body should be clamped above floor");
+    }
+
+    #[test]
+    fn test_particle_spray_and_lifetime() {
+        let mut pool = ParticlePool::new(100);
+        pool.spawn_spray(Vector3::new(0.0, 5.0, 0.0), Vector3::new(1.0, 0.0, 0.0), 5);
+        assert_eq!(pool.droplets.len(), 5);
+
+        // Update past lifetime
+        pool.update(2.0, 0.0);
+        assert_eq!(pool.droplets.len(), 0, "Expired particles must be cleaned up");
     }
 
     #[test]
