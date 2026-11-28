@@ -1,0 +1,20 @@
+use super::layout::MapLayoutData;
+use std::collections::HashMap;
+
+#[derive(Debug,Clone,PartialEq,Eq)]
+pub enum MapChange { Added{ name:String }, Removed{ name:String }, Modified{ name:String, fields:Vec<&'static str> } }
+
+/// Compare layouts by case-insensitive entity name and produce stable output
+/// ordering for an editor's unsaved-change preview.
+pub fn diff_maps(before:&MapLayoutData,after:&MapLayoutData)->Vec<MapChange>{
+    let left:HashMap<String,_>=before.entities.iter().map(|e|(e.name.to_lowercase(),e)).collect();
+    let right:HashMap<String,_>=after.entities.iter().map(|e|(e.name.to_lowercase(),e)).collect();
+    let mut changes=Vec::new();
+    for (key,e) in &right{match left.get(key){None=>changes.push(MapChange::Added{name:e.name.clone()}),Some(old)=>{let mut fields=Vec::new();if old.kind!=e.kind{fields.push("kind");}if old.position!=e.position{fields.push("position");}if old.rotation!=e.rotation{fields.push("rotation");}if old.scale!=e.scale{fields.push("scale");}if old.color!=e.color{fields.push("color");}if !fields.is_empty(){changes.push(MapChange::Modified{name:e.name.clone(),fields});}}}}
+    for(key,e)in &left{if !right.contains_key(key){changes.push(MapChange::Removed{name:e.name.clone()});}}
+    changes.sort_by(|a,b|change_key(a).cmp(change_key(b)));changes
+}
+fn change_key(change:&MapChange)->&str{match change{MapChange::Added{name}|MapChange::Removed{name}|MapChange::Modified{name,..}=>name}}
+
+#[cfg(test)]mod tests{use super::*;use crate::maps::layout::MapEntityData;fn entity(name:&str,x:f32)->MapEntityData{MapEntityData{name:name.into(),kind:"standard".into(),position:[x,0.0,0.0],rotation:[0.0;3],scale:[1.0;3],color:[1.0;4]}}
+#[test]fn diff_reports_added_removed_and_changed_fields_deterministically(){let before=MapLayoutData{schema_version:1,name:"map".into(),entities:vec![entity("keep",0.0),entity("gone",0.0)]};let after=MapLayoutData{schema_version:1,name:"map".into(),entities:vec![entity("Keep",2.0),entity("new",0.0)]};assert_eq!(diff_maps(&before,&after),vec![MapChange::Modified{name:"Keep".into(),fields:vec!["position"]},MapChange::Added{name:"new".into()},MapChange::Removed{name:"gone".into()}]);}}
