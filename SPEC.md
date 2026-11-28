@@ -1,45 +1,27 @@
-# Technical Specification: FunnyGameEngine Architecture
+# Technical Specification: FunnyGameEngine Comprehensive Architecture
 
 ## 1. System Overview
-FunnyGameEngine is a high-performance 3D engine built on Rust, `wgpu`, and `egui`. It features a custom WGSL shader pipeline with multi-render profiles (Normal, RTX CUDA/RT, Cycles Blender Path-Tracing, AMD FidelityFX), Rubikon-inspired multi-substep physics, ragdoll constraints, zero-lag liquid meniscus/wave shaders, and an integrated editor UI.
+FunnyGameEngine is a modular, high-performance next-generation 3D game engine.
+It uses an autonomous multi-agent worktree architecture where agents run continuously and independently without human interruption.
 
-## 2. Directory Layout & Subsystem Ownership
-The engine uses isolated subsystem folders to enable simultaneous multi-agent autonomous engineering without merge collisions:
+## 2. Expanded Multi-Agent Subsystem Matrix
 
-```
-FunnyGameEngine/
-├── src/
-│   ├── types/          <-- [READ-ONLY] Shared core types, enums, & traits
-│   ├── core/           <-- [Antigravity] Graphics, Render pipelines, Shaders
-│   ├── physics/        <-- [Antigravity] Rubikon rigid-bodies, joints, ragdolls
-│   ├── network/        <-- [OpenCode] Multiplayer replication, sockets, sync
-│   ├── audio/          <-- [OpenCode] Spatial sound, sound effects, audio bus
-│   ├── maps/           <-- [Codex] World generation, level schemas, GM Construct
-│   ├── ui/             <-- [Codex] In-game HUD, tools, editor inspectors
-│   ├── main.rs         <-- Application entry point & loop
-│   └── lib.rs          <-- Library root & module exports
-├── SPEC.md             <-- Architecture specification
-├── AGENTS.md           <-- Strict agent rules, boundaries, and test invariants
-├── PROMPTS.md          <-- Copy-paste launch prompts for each agent
-└── auto_merge.py       <-- Autonomous worktree test & merge daemon
-```
+To scale into a full engine without merge conflicts, the codebase is split into dedicated functional domains:
 
-## 3. Subsystem Breakdown
+| Subsystem Domain | Dedicated Worktree | Branch | Primary Permitted Write Directories |
+|---|---|---|---|
+| **Core & Graphics** (Antigravity) | `../project-core` | `feat/core` | `/src/core/`, `/src/physics/`, `/src/shaders/` |
+| **Networking & Audio** (Nemotron / OpenCode Dev) | `../project-networking` | `feat/networking` | `/src/network/`, `/src/audio/` |
+| **Maps, World & Editor UI** (Codex / GPT-6 Luna) | `../project-maps-ui` | `feat/maps-ui` | `/src/maps/`, `/src/ui/`, `/src/editor_plugins/` |
+| **Engine Assets, AI & Scripting** | `../project-gameplay` | `feat/gameplay-ai` | `/src/ai/`, `/src/scripting/`, `/src/animation/` |
+| **QA, Tester & Reviewer** (OpenCode QA / Silent Tester) | `../project-qa-tester` | `qa/review-suite` | `/src/tests/`, `/qa/`, `/tools/evaluator/` |
 
-### 3.1 Shared Types (`/src/types/`)
-- Read-only contract for all branches.
-- Houses shared math structures, entity category enums, synchronization packet interfaces (`NetworkSyncPacket`), map generator traits (`MapGenerator`), and editor plugin traits (`EditorPlugin`).
+### ⚠️ Immutable Shared Contracts: `/src/types/`
+- **READ-ONLY**: No agent may modify `/src/types/` without multi-agent contract consensus.
+- All modules communicate strictly via traits and data structs defined in `/src/types/`.
 
-### 3.2 Renderer & Physics (`feat/core`) - Agent 1: Antigravity
-- Hardware-accelerated graphics backend (`wgpu`).
-- Multi-render profiles (CUDA, RTX RT cores, Cycles path-tracing approximations).
-- Rubikon physics solver, substep collision detection, constraints, and joint relaxation.
+---
 
-### 3.3 Networking & Audio (`feat/networking`) - Agent 2: OpenCode
-- Peer-to-peer / Client-Server state serialization.
-- Packet framing, snapshot interpolation, latency compensation.
-- Spatial 3D audio listener/emitter system.
-
-### 3.4 Maps & UI (`feat/maps-ui`) - Agent 3: Codex
-- World builder, level formats, GM Construct playground extensions, entity templates.
-- Interactive editor UI panels (`egui`), property inspectors, camera gizmos, asset outliner.
+## 3. Autonomous Continuous Execution Model
+- **No Human Intervention**: Agents must never pause to ask the user confirmation questions, permission, or styling preferences. They make sound technical decisions autonomously, implement features, write unit tests, and commit.
+- **Autonomous QA & Rating Loop**: The dedicated QA agent (OpenCode Tester) continuously pulls the latest builds, runs automated headless tests, benchmarks performance (FPS, memory, draw calls), inspects code quality, and writes structured rating reports to `qa/reports/`.
