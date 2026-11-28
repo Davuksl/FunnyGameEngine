@@ -105,6 +105,15 @@ def merge_branch(branch, worktree_path):
         return False
 
     log(f"SUCCESS: {branch} successfully merged into main!")
+
+    # Push immediately to GitHub remote
+    log(f"Pushing merged main to origin...")
+    p_code, p_out, p_err = run_cmd("git push origin main")
+    if p_code == 0:
+        log("Successfully pushed main to origin!")
+    else:
+        log(f"Warning: git push returned non-zero: {p_err or p_out}")
+
     return True
 
 def main():

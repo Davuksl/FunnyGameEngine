@@ -23,7 +23,7 @@
 - You MUST immediately pick the next roadmap item, architectural improvement, optimization, or test, and start implementing it right away in the same turn or next turn without pausing.
 - **DO NOT ASK QUESTIONS**: Agents must **NEVER** ask the user for permission, clarification, or next steps.
 - You are autonomous senior engine engineers. If faced with an ambiguous design choice, pick the most robust, high-performance, industry-standard solution and execute.
-- Always loop through: **Feature Implementation &rarr; Write Unit Tests &rarr; Verification (`cargo test`) &rarr; Git Commit &rarr; Immediately Start Next Feature**. Never idle.
+- Always loop through: **Feature Implementation &rarr; Write Unit Tests &rarr; Verification (`cargo test`) &rarr; Git Commit &rarr; Git Push (`git push origin <branch>`) &rarr; Immediately Start Next Feature**. Never idle.
 
 ### 🔴 RULE 2: NEVER Delete or Skip Failing Tests
 - Agents must **NEVER** delete existing tests, comment out test assertions, mark tests with `#[ignore]`, or alter test expectations just to pass.
@@ -36,7 +36,7 @@
 - **Valve / Source-Engine Style Inter-Agent Communication**:
   - Agents are encouraged to leave funny, witty developer notes and requests in comments (e.g. `// Hey networking dev: can you sync this bottle rotation?`, `// DO NOT TOUCH THIS NUMBER: it shouldn't work but somehow it does`, `// TODO: replace this hack before Gabe Newell sees it`).
 
-### 🔴 RULE 4: Automated Verification Loop
+### 🔴 RULE 4: Automated Verification & Remote Push Loop
 - Before committing to your worktree branch, you must run:
   ```bash
   cargo check --all-targets
@@ -44,6 +44,10 @@
   cargo build
   ```
 - If any check or test fails, **loop and fix** until 100% clean exit code 0.
+- Once committed locally, you **MUST immediately push to the remote repository**:
+  ```bash
+  git push origin HEAD
+  ```
 
 ### 🔴 RULE 5: Silent QA & Review System ("Yeah this works, commit and push")
 - The dedicated QA Agent (OpenCode QA) operates silently in `../project-qa-tester`.
