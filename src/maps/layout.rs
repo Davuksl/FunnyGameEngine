@@ -46,7 +46,7 @@ impl MapLayoutData {
     /// Parse a layout document and rebuild runtime entities without carrying
     /// transient physics body indices into the loaded scene.
     pub fn load_json(input: &str) -> Result<(String, Vec<Entity>), MapLayoutError> {
-        let data = Self::from_json(input)?;
+        let data = Self::from_json(input)?.migrate_to_current()?;
         let name = data.name.clone();
         Ok((name, data.to_entities()?))
     }
@@ -108,6 +108,9 @@ impl MapLayoutData {
         }
         Ok(Self { schema_version, name, entities })
     }
+    /// Upgrade older supported documents in memory before entity conversion.
+    /// Version 0 is the original unversioned shape; version 1 is current.
+    pub fn migrate_to_current(mut self)->Result<Self,MapLayoutError>{match self.schema_version{0=>{self.schema_version=Self::CURRENT_VERSION;Ok(self)},v if v==Self::CURRENT_VERSION=>Ok(self),v=>Err(MapLayoutError::UnsupportedVersion(v))}}
 }
 fn quote(s:&str)->String { let mut result=String::from("\"");for c in s.chars(){match c{'"'=>result.push_str("\\\""),'\\'=>result.push_str("\\\\"),'\n'=>result.push_str("\\n"),'\r'=>result.push_str("\\r"),'\t'=>result.push_str("\\t"),c if c.is_control()=>result.push_str(&format!("\\u{:04x}",c as u32)),c=>result.push(c)}}result.push('"');result }
 fn unquote(s:&str)->Option<String> { let s=s.trim(); if !s.starts_with('"')||!s.ends_with('"'){return None} let inner=s.get(1..s.len().checked_sub(1)?)?; let mut out=String::new(); let mut it=inner.chars(); while let Some(c)=it.next(){ if c=='\\' { match it.next()? { 'n'=>out.push('\n'),'r'=>out.push('\r'),'t'=>out.push('\t'),'b'=>out.push('\u{0008}'),'f'=>out.push('\u{000c}'),'"'=>out.push('"'),'\\'=>out.push('\\'),'u'=>{let first=read_hex(&mut it)?;let scalar=if (0xD800..=0xDBFF).contains(&first){if it.next()?!='\\'||it.next()?!='u'{return None}let second=read_hex(&mut it)?;if !(0xDC00..=0xDFFF).contains(&second){return None}0x10000+((first-0xD800)<<10)+(second-0xDC00)}else if (0xDC00..=0xDFFF).contains(&first){return None}else{first};out.push(char::from_u32(scalar)?);},_=>return None} } else if c.is_control(){return None} else {out.push(c)} } Some(out) }
@@ -128,4 +131,5 @@ fn array_objects(s:&str)->Option<Vec<&str>> { let s=s.trim().strip_prefix('[')?.
  #[test] fn validation_reports_multiple_entity_errors_in_order(){let data=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![MapEntityData{name:"bad".into(),kind:"unknown".into(),position:[f32::NAN,0.0,0.0],rotation:[0.0;3],scale:[0.0,1.0,1.0],color:[2.0,0.0,0.0,1.0]}]};let issues=data.validate();assert!(issues.iter().any(|i|i.entity_index==Some(0)&&i.field=="kind"));assert!(issues.iter().any(|i|i.field=="position"));assert!(issues.iter().any(|i|i.field=="scale"));assert!(issues.iter().any(|i|i.field=="color"));}
  #[test] fn oversized_json_is_rejected_before_parsing(){let input=format!("{{\"schema_version\":1,\"name\":\"{}\",\"entities\":[]}}","x".repeat(32*1024*1024));assert_eq!(MapLayoutData::from_json(&input),Err(MapLayoutError::InvalidJson));}
  #[test] fn layout_fingerprint_tracks_content_deterministically(){let a=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![]};let b=a.clone();assert_eq!(a.fingerprint(),b.fingerprint());assert!(a.has_same_content(&b));let mut changed=b;changed.name="other".into();assert_ne!(a.fingerprint(),changed.fingerprint());assert!(!a.has_same_content(&changed));}
+ #[test] fn migration_upgrades_legacy_and_rejects_unknown_versions(){let old=MapLayoutData{schema_version:0,name:"legacy".into(),entities:vec![]};assert_eq!(old.migrate_to_current().unwrap().schema_version,1);let future=MapLayoutData{schema_version:99,name:"future".into(),entities:vec![]};assert_eq!(future.migrate_to_current(),Err(MapLayoutError::UnsupportedVersion(99)));}
 }
