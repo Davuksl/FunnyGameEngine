@@ -18,6 +18,8 @@ pub struct RigidBody {
     pub friction: f32,
     pub collider: ColliderType,
     pub is_sleeping: bool,
+    pub sleep_timer: f32, // Accumulated time near zero motion
+    pub ccd_enabled: bool, // Continuous Collision Detection
     pub entity_index: Option<usize>, // maps back to Entity
     pub is_destructible: bool,
     pub health: f32,
@@ -43,6 +45,8 @@ impl RigidBody {
             friction: 0.8,
             collider: ColliderType::Box { half_extents },
             is_sleeping: false,
+            sleep_timer: 0.0,
+            ccd_enabled: true,
             entity_index,
             is_destructible: false,
             health: 100.0,
@@ -62,6 +66,10 @@ impl RigidBody {
 
     pub fn apply_impulse(&mut self, impulse: Vector3<f32>) {
         if self.mass > 0.0 {
+            // Wake up if asleep
+            self.is_sleeping = false;
+            self.sleep_timer = 0.0;
+
             self.velocity += impulse / self.mass;
             self.angular_velocity += Vector3::new(
                 impulse.z * 0.1,
@@ -126,14 +134,48 @@ impl FunnyPhysicsWorld {
                     continue;
                 }
 
+                // Sleep stabilization check: if velocity is negligible for 0.4s, put body to sleep to conserve CPU
+                let speed_sq = body.velocity.magnitude2();
+                let ang_speed_sq = body.angular_velocity.magnitude2();
+                if speed_sq < 0.03 && ang_speed_sq < 0.03 {
+                    body.sleep_timer += sub_dt;
+                    if body.sleep_timer > 0.4 {
+                        body.is_sleeping = true;
+                        body.velocity = Vector3::new(0.0, 0.0, 0.0);
+                        body.angular_velocity = Vector3::new(0.0, 0.0, 0.0);
+                        continue;
+                    }
+                } else {
+                    body.is_sleeping = false;
+                    body.sleep_timer = 0.0;
+                }
+
+                if body.is_sleeping {
+                    continue;
+                }
+
                 // Gravity
                 body.velocity += self.gravity * sub_dt;
                 // Linear & angular damping - essentially "air viscosity made up by a sleepy developer at 3 AM"
                 body.velocity *= (1.0 - 0.25 * sub_dt).clamp(0.0, 1.0);
                 body.angular_velocity *= (1.0 - 0.45 * sub_dt).clamp(0.0, 1.0);
 
-                // Position integration
-                body.position += body.velocity * sub_dt;
+                // Continuous Collision Detection (CCD) Raycast Sweep against floor
+                let half_y = match body.collider {
+                    ColliderType::Box { half_extents } => half_extents.y,
+                    ColliderType::Sphere { radius } => radius,
+                    _ => 0.5,
+                };
+
+                let next_y = body.position.y + body.velocity.y * sub_dt;
+                if body.ccd_enabled && (next_y - half_y < self.floor_y) && body.position.y - half_y >= self.floor_y {
+                    // Fast projectile floor impact clamp
+                    body.position.y = self.floor_y + half_y;
+                    body.velocity.y = -body.velocity.y * body.restitution;
+                } else {
+                    body.position += body.velocity * sub_dt;
+                }
+
                 body.rotation += body.angular_velocity * sub_dt * 57.2958; // to deg
 
                 // Liquid leaking simulation
@@ -142,13 +184,7 @@ impl FunnyPhysicsWorld {
                     body.liquid_level = (body.liquid_level - 0.25 * sub_dt).max(0.0);
                 }
 
-                // Floor collision (Plane at y = floor_y)
-                let half_y = match body.collider {
-                    ColliderType::Box { half_extents } => half_extents.y,
-                    ColliderType::Sphere { radius } => radius,
-                    _ => 0.5,
-                };
-
+                // Floor collision plane clamp
                 if body.position.y - half_y < self.floor_y {
                     body.position.y = self.floor_y + half_y;
                     if body.velocity.y < 0.0 {
@@ -159,7 +195,7 @@ impl FunnyPhysicsWorld {
                     }
                 }
 
-                // Friendly playground boundaries (GM Construct cozy bounds)
+                // Friendly playground boundaries (Cozy bounds)
                 let bound = 28.0;
                 if body.position.x > bound {
                     body.position.x = bound;
@@ -198,10 +234,12 @@ impl FunnyPhysicsWorld {
                         if mass_a > 0.0 {
                             self.bodies[joint.body_a].position += correction;
                             self.bodies[joint.body_a].velocity += correction / sub_dt * 0.2;
+                            self.bodies[joint.body_a].is_sleeping = false;
                         }
                         if mass_b > 0.0 {
                             self.bodies[joint.body_b].position -= correction;
                             self.bodies[joint.body_b].velocity -= correction / sub_dt * 0.2;
+                            self.bodies[joint.body_b].is_sleeping = false;
                         }
                     }
                 }
@@ -233,6 +271,9 @@ impl FunnyPhysicsWorld {
                             self.bodies[i].position -= normal * (penetration * 0.5);
                             self.bodies[j].position += normal * (penetration * 0.5);
 
+                            self.bodies[i].is_sleeping = false;
+                            self.bodies[j].is_sleeping = false;
+
                             let relative_velocity = self.bodies[j].velocity - self.bodies[i].velocity;
                             let vel_along_normal = relative_velocity.dot(normal);
 
@@ -245,13 +286,53 @@ impl FunnyPhysicsWorld {
                         } else if mass_a > 0.0 {
                             self.bodies[i].position -= normal * penetration;
                             self.bodies[i].velocity = -self.bodies[i].velocity * 0.3;
+                            self.bodies[i].is_sleeping = false;
                         } else if mass_b > 0.0 {
                             self.bodies[j].position += normal * penetration;
                             self.bodies[j].velocity = -self.bodies[j].velocity * 0.3;
+                            self.bodies[j].is_sleeping = false;
                         }
                     }
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_physics_world_gravity() {
+        let mut world = FunnyPhysicsWorld::new();
+        let body = RigidBody::new_box(Vector3::new(0.0, 10.0, 0.0), Vector3::new(1.0, 1.0, 1.0), 1.0, None);
+        world.bodies.push(body);
+
+        world.step(0.1);
+        assert!(world.bodies[0].position.y < 10.0, "Body should fall under gravity");
+        assert!(world.bodies[0].velocity.y < 0.0, "Body should have downward velocity");
+    }
+
+    #[test]
+    fn test_floor_collision_clamp() {
+        let mut world = FunnyPhysicsWorld::new();
+        world.floor_y = 0.0;
+        let mut body = RigidBody::new_box(Vector3::new(0.0, 1.0, 0.0), Vector3::new(0.5, 0.5, 0.5), 1.0, None);
+        body.velocity = Vector3::new(0.0, -50.0, 0.0); // High-speed drop
+        world.bodies.push(body);
+
+        for _ in 0..10 {
+            world.step(0.05);
+        }
+
+        assert!(world.bodies[0].position.y >= 0.5, "Body should be clamped above floor");
+    }
+
+    #[test]
+    fn test_impulse_application() {
+        let mut body = RigidBody::new_box(Vector3::new(0.0, 0.0, 0.0), Vector3::new(1.0, 1.0, 1.0), 2.0, None);
+        body.apply_impulse(Vector3::new(10.0, 0.0, 0.0));
+        assert_eq!(body.velocity.x, 5.0, "Impulse of 10 on mass 2 should give velocity 5");
     }
 }

@@ -214,3 +214,25 @@ impl CameraController {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_camera_initialization() {
+        let cam = Camera::new((0.0, 5.0, 10.0), Deg(-90.0), Deg(0.0));
+        assert_eq!(cam.position.y, 5.0);
+        assert_eq!(cam.position.z, 10.0);
+    }
+
+    #[test]
+    fn test_camera_movement() {
+        let mut cam = Camera::new((0.0, 0.0, 0.0), Deg(0.0), Deg(0.0));
+        let mut controller = CameraController::new(10.0, 0.5);
+        controller.is_forward_pressed = true;
+        controller.update_camera(&mut cam, 0.1);
+
+        assert!(cam.position.x > 0.0, "Camera should advance forward along X");
+    }
+}
