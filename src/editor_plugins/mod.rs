@@ -1,2 +1,3 @@
 //! Editor plugin implementations.
 pub mod playground_tools;
+pub mod transform_history;
