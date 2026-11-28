@@ -28,6 +28,7 @@ pub struct MapValidationIssue { pub entity_index:Option<usize>, pub field:&'stat
 
 impl MapLayoutData {
     pub const CURRENT_VERSION: u32 = 1;
+    pub const MAX_ENTITIES: usize = 100_000;
     pub fn from_entities(name: impl Into<String>, entities: &[Entity]) -> Self {
         Self { schema_version: Self::CURRENT_VERSION, name: name.into(), entities: entities.iter().map(|e| MapEntityData {
             name: e.name.clone(), kind: match e.entity_type { EntityType::Standard => "standard", EntityType::DestructibleCrate => "crate", EntityType::WaterBottle => "water_bottle", EntityType::WaterPlane => "water_plane", EntityType::RagdollBone => "ragdoll_bone", EntityType::Structure => "structure" }.into(),
@@ -49,6 +50,7 @@ impl MapLayoutData {
     /// entity order, suitable for an editor diagnostics list.
     pub fn validate(&self)->Vec<MapValidationIssue>{
         let mut issues=Vec::new();
+        if self.entities.len()>Self::MAX_ENTITIES{issues.push(MapValidationIssue{entity_index:None,field:"entities",message:format!("map has {} entities; maximum is {}",self.entities.len(),Self::MAX_ENTITIES)});}
         if self.schema_version!=Self::CURRENT_VERSION{issues.push(MapValidationIssue{entity_index:None,field:"schema_version",message:format!("unsupported schema version {}; expected {}",self.schema_version,Self::CURRENT_VERSION)});}
         if self.name.trim().is_empty(){issues.push(MapValidationIssue{entity_index:None,field:"name",message:"map name must not be empty".into()});}
         let mut names=std::collections::HashSet::new();
@@ -85,6 +87,7 @@ impl MapLayoutData {
     /// Decode JSON emitted by `to_json`; string escapes and numeric arrays are
     /// handled without introducing a new dependency in the engine crate.
     pub fn from_json(input: &str) -> Result<Self, MapLayoutError> {
+        if input.len()>32*1024*1024{return Err(MapLayoutError::InvalidJson);}
         // A deliberately small schema decoder: split at structural delimiters
         // only outside quoted strings, then validate every field and array.
         let fields = object_fields(input.trim()).ok_or(MapLayoutError::InvalidJson)?;
@@ -93,6 +96,7 @@ impl MapLayoutData {
         let name = unquote(fields.get("name").ok_or(MapLayoutError::InvalidJson)?).ok_or(MapLayoutError::InvalidJson)?;
         let raw_entities = fields.get("entities").ok_or(MapLayoutError::InvalidJson)?;
         let chunks = array_objects(raw_entities).ok_or(MapLayoutError::InvalidJson)?;
+        if chunks.len()>Self::MAX_ENTITIES{return Err(MapLayoutError::InvalidJson);}
         let mut entities = Vec::new();
         for chunk in chunks { let f = object_fields(chunk).ok_or(MapLayoutError::InvalidJson)?;
             if f.len() != 6 { return Err(MapLayoutError::InvalidJson); }
@@ -118,4 +122,5 @@ fn array_objects(s:&str)->Option<Vec<&str>> { let s=s.trim().strip_prefix('[')?.
  #[test] fn convenience_save_and_load_rebuild_entities(){let e=Entity::new("crate",Vector3::new(1.0,2.0,3.0),Vector3::new(0.5,0.5,0.5),[0.2,0.3,0.4,1.0]);let json=MapLayoutData::save_json("workshop",&[e]);let(name,loaded)=MapLayoutData::load_json(&json).unwrap();assert_eq!(name,"workshop");assert_eq!(loaded.len(),1);assert_eq!(loaded[0].name,"crate");assert!(loaded[0].physics_body_index.is_none());}
  #[test] fn invalid_scene_metadata_and_duplicate_names_are_rejected(){let base=MapEntityData{name:"same".into(),kind:"standard".into(),position:[0.0;3],rotation:[0.0;3],scale:[1.0;3],color:[1.0;4]};let mut data=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![base.clone(),MapEntityData{name:"SAME".into(),..base}]};assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));data.entities.pop();data.entities[0].color[2]=1.1;assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));data.entities[0].color[2]=0.5;data.name=" ".into();assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));}
  #[test] fn validation_reports_multiple_entity_errors_in_order(){let data=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![MapEntityData{name:"bad".into(),kind:"unknown".into(),position:[f32::NAN,0.0,0.0],rotation:[0.0;3],scale:[0.0,1.0,1.0],color:[2.0,0.0,0.0,1.0]}]};let issues=data.validate();assert!(issues.iter().any(|i|i.entity_index==Some(0)&&i.field=="kind"));assert!(issues.iter().any(|i|i.field=="position"));assert!(issues.iter().any(|i|i.field=="scale"));assert!(issues.iter().any(|i|i.field=="color"));}
+ #[test] fn oversized_json_is_rejected_before_parsing(){let input=format!("{{\"schema_version\":1,\"name\":\"{}\",\"entities\":[]}}","x".repeat(32*1024*1024));assert_eq!(MapLayoutData::from_json(&input),Err(MapLayoutError::InvalidJson));}
 }
