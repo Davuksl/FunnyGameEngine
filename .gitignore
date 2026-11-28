@@ -17,6 +17,8 @@ sentinel_server.py
 start_sentinel.bat
 sentinel_auth.json
 overnight_runner.py
+Dockerfile.agent
+docker-compose.yml
 PROMPTS.md
 *.prompt
 *.prompts
