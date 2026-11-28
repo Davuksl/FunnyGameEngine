@@ -143,13 +143,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let d = alpha / (3.14159 * pow(pow(ndoth, 2.0) * (alpha * alpha - 1.0) + 1.0, 2.0));
         let rtx_specular = light.dir_color.rgb * d * 0.6;
 
-        // Ambient with simulated contact raytrace darkening
-        let contact_ao = clamp(in.world_pos.y * 0.4 + 0.6, 0.25, 1.0);
-        let ambient = light.ambient_color.rgb * light.ambient_color.w * base_color * contact_ao;
+        // Ambient with simulated contact raytrace darkening & Screen-Space AO
+        let contact_ao = clamp(in.world_pos.y * 0.45 + 0.55, 0.2, 1.0);
+        let ssao_crease = clamp(pow(abs(normal.y), 0.5), 0.35, 1.0);
+        let ambient = light.ambient_color.rgb * light.ambient_color.w * base_color * contact_ao * ssao_crease;
         let sun_diffuse = light.dir_color.rgb * light.dir_color.w * sun_diff * base_color;
 
-        // Subtle chromatic bounce on edge
-        let edge_rt = pow(1.0 - ndotv, 4.0) * vec3<f32>(0.3, 0.5, 0.8);
+        // Subtle chromatic bounce on edge with Schlick Fresnel
+        let f0 = vec3<f32>(0.04);
+        let f_schlick = f0 + (1.0 - f0) * pow(clamp(1.0 - ndotv, 0.0, 1.0), 5.0);
+        let edge_rt = f_schlick * vec3<f32>(0.4, 0.6, 0.95);
         result = ambient + sun_diffuse + rtx_specular + edge_rt;
     } else if (render_mode == 2u) {
         // --- 3. BLENDER CYCLES MODE (PATH-TRACER / HIP / CPU RT) ---
