@@ -44,8 +44,10 @@ impl MapLayoutData {
     }
     pub fn to_entities(&self) -> Result<Vec<Entity>, MapLayoutError> {
         if self.schema_version != Self::CURRENT_VERSION { return Err(MapLayoutError::UnsupportedVersion(self.schema_version)); }
+        if self.name.trim().is_empty() { return Err(MapLayoutError::InvalidValue); }
+        let mut names = std::collections::HashSet::with_capacity(self.entities.len());
         self.entities.iter().map(|e| {
-            if e.name.trim().is_empty() || e.position.iter().chain(e.rotation.iter()).chain(e.scale.iter()).chain(e.color.iter()).any(|v| !v.is_finite()) || e.scale.iter().any(|v| *v <= 0.0) { return Err(MapLayoutError::InvalidValue); }
+            if e.name.trim().is_empty() || !names.insert(e.name.to_lowercase()) || e.position.iter().chain(e.rotation.iter()).chain(e.scale.iter()).chain(e.color.iter()).any(|v| !v.is_finite()) || e.scale.iter().any(|v| *v <= 0.0) || e.color.iter().any(|v| !(0.0..=1.0).contains(v)) { return Err(MapLayoutError::InvalidValue); }
             let kind = match e.kind.as_str() { "standard" => EntityType::Standard, "crate" => EntityType::DestructibleCrate, "water_bottle" => EntityType::WaterBottle, "water_plane" => EntityType::WaterPlane, "ragdoll_bone" => EntityType::RagdollBone, "structure" => EntityType::Structure, _ => return Err(MapLayoutError::InvalidValue) };
             let mut entity = Entity::new_with_type(&e.name, Vector3::from(e.position), Vector3::from(e.scale), e.color, kind);
             entity.rotation = Vector3::from(e.rotation); Ok(entity)
@@ -94,4 +96,5 @@ fn array_objects(s:&str)->Option<Vec<&str>> { let s=s.trim().strip_prefix('[')?.
  #[test] fn empty_map_and_bad_version_are_handled(){let d=MapLayoutData{schema_version:1,name:"empty".into(),entities:vec![]};assert_eq!(MapLayoutData::from_json(&d.to_json()).unwrap(),d);let mut bad=d;bad.schema_version=2;assert_eq!(bad.to_entities(),Err(MapLayoutError::UnsupportedVersion(2)));}
  #[test] fn malformed_and_duplicate_json_keys_are_rejected(){assert_eq!(MapLayoutData::from_json("{\"schema_version\":1,\"schema_version\":1,\"name\":\"x\",\"entities\":[]}"),Err(MapLayoutError::InvalidJson));assert_eq!(MapLayoutData::from_json("{\"schema_version\":1,\"name\":\"\\u263a\",\"entities\":[]}"),Err(MapLayoutError::InvalidJson));}
  #[test] fn convenience_save_and_load_rebuild_entities(){let e=Entity::new("crate",Vector3::new(1.0,2.0,3.0),Vector3::new(0.5,0.5,0.5),[0.2,0.3,0.4,1.0]);let json=MapLayoutData::save_json("workshop",&[e]);let(name,loaded)=MapLayoutData::load_json(&json).unwrap();assert_eq!(name,"workshop");assert_eq!(loaded.len(),1);assert_eq!(loaded[0].name,"crate");assert!(loaded[0].physics_body_index.is_none());}
+ #[test] fn invalid_scene_metadata_and_duplicate_names_are_rejected(){let base=MapEntityData{name:"same".into(),kind:"standard".into(),position:[0.0;3],rotation:[0.0;3],scale:[1.0;3],color:[1.0;4]};let mut data=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![base.clone(),MapEntityData{name:"SAME".into(),..base}]};assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));data.entities.pop();data.entities[0].color[2]=1.1;assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));data.entities[0].color[2]=0.5;data.name=" ".into();assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));}
 }
