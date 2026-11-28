@@ -23,6 +23,9 @@ pub struct MapEntityData {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MapLayoutError { InvalidJson, UnsupportedVersion(u32), InvalidValue }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapValidationIssue { pub entity_index:Option<usize>, pub field:&'static str, pub message:String }
+
 impl MapLayoutData {
     pub const CURRENT_VERSION: u32 = 1;
     pub fn from_entities(name: impl Into<String>, entities: &[Entity]) -> Self {
@@ -42,12 +45,27 @@ impl MapLayoutData {
         let name = data.name.clone();
         Ok((name, data.to_entities()?))
     }
+    /// Validate the full document and return every detected issue in stable
+    /// entity order, suitable for an editor diagnostics list.
+    pub fn validate(&self)->Vec<MapValidationIssue>{
+        let mut issues=Vec::new();
+        if self.schema_version!=Self::CURRENT_VERSION{issues.push(MapValidationIssue{entity_index:None,field:"schema_version",message:format!("unsupported schema version {}; expected {}",self.schema_version,Self::CURRENT_VERSION)});}
+        if self.name.trim().is_empty(){issues.push(MapValidationIssue{entity_index:None,field:"name",message:"map name must not be empty".into()});}
+        let mut names=std::collections::HashSet::new();
+        for (index,e) in self.entities.iter().enumerate(){
+            if e.name.trim().is_empty(){issues.push(MapValidationIssue{entity_index:Some(index),field:"name",message:"entity name must not be empty".into()});}
+            if !names.insert(e.name.to_lowercase()){issues.push(MapValidationIssue{entity_index:Some(index),field:"name",message:"entity names must be unique ignoring case".into()});}
+            if !matches!(e.kind.as_str(),"standard"|"crate"|"water_bottle"|"water_plane"|"ragdoll_bone"|"structure"){issues.push(MapValidationIssue{entity_index:Some(index),field:"kind",message:format!("unknown entity kind `{}`",e.kind)});}
+            for (field,values) in [("position",&e.position[..]),("rotation",&e.rotation[..]),("scale",&e.scale[..]),("color",&e.color[..])]{if values.iter().any(|v|!v.is_finite()){issues.push(MapValidationIssue{entity_index:Some(index),field,message:"values must be finite".into()});}}
+            if e.scale.iter().any(|v|!v.is_finite()||*v<=0.0){issues.push(MapValidationIssue{entity_index:Some(index),field:"scale",message:"scale values must be finite and greater than zero".into()});}
+            if e.color.iter().any(|v|!v.is_finite()||!(0.0..=1.0).contains(v)){issues.push(MapValidationIssue{entity_index:Some(index),field:"color",message:"color channels must be finite and between zero and one".into()});}
+        }
+        issues
+    }
     pub fn to_entities(&self) -> Result<Vec<Entity>, MapLayoutError> {
         if self.schema_version != Self::CURRENT_VERSION { return Err(MapLayoutError::UnsupportedVersion(self.schema_version)); }
-        if self.name.trim().is_empty() { return Err(MapLayoutError::InvalidValue); }
-        let mut names = std::collections::HashSet::with_capacity(self.entities.len());
+        if !self.validate().is_empty(){return Err(MapLayoutError::InvalidValue);}
         self.entities.iter().map(|e| {
-            if e.name.trim().is_empty() || !names.insert(e.name.to_lowercase()) || e.position.iter().chain(e.rotation.iter()).chain(e.scale.iter()).chain(e.color.iter()).any(|v| !v.is_finite()) || e.scale.iter().any(|v| *v <= 0.0) || e.color.iter().any(|v| !(0.0..=1.0).contains(v)) { return Err(MapLayoutError::InvalidValue); }
             let kind = match e.kind.as_str() { "standard" => EntityType::Standard, "crate" => EntityType::DestructibleCrate, "water_bottle" => EntityType::WaterBottle, "water_plane" => EntityType::WaterPlane, "ragdoll_bone" => EntityType::RagdollBone, "structure" => EntityType::Structure, _ => return Err(MapLayoutError::InvalidValue) };
             let mut entity = Entity::new_with_type(&e.name, Vector3::from(e.position), Vector3::from(e.scale), e.color, kind);
             entity.rotation = Vector3::from(e.rotation); Ok(entity)
@@ -99,4 +117,5 @@ fn array_objects(s:&str)->Option<Vec<&str>> { let s=s.trim().strip_prefix('[')?.
  #[test] fn json_strings_round_trip_unicode_and_control_escapes(){let data=MapLayoutData{schema_version:1,name:"Workshop 🙂\n\t".into(),entities:vec![]};assert_eq!(MapLayoutData::from_json(&data.to_json()).unwrap(),data);assert_eq!(unquote("\"\\uD83D\\uDE42\""),Some("🙂".into()));}
  #[test] fn convenience_save_and_load_rebuild_entities(){let e=Entity::new("crate",Vector3::new(1.0,2.0,3.0),Vector3::new(0.5,0.5,0.5),[0.2,0.3,0.4,1.0]);let json=MapLayoutData::save_json("workshop",&[e]);let(name,loaded)=MapLayoutData::load_json(&json).unwrap();assert_eq!(name,"workshop");assert_eq!(loaded.len(),1);assert_eq!(loaded[0].name,"crate");assert!(loaded[0].physics_body_index.is_none());}
  #[test] fn invalid_scene_metadata_and_duplicate_names_are_rejected(){let base=MapEntityData{name:"same".into(),kind:"standard".into(),position:[0.0;3],rotation:[0.0;3],scale:[1.0;3],color:[1.0;4]};let mut data=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![base.clone(),MapEntityData{name:"SAME".into(),..base}]};assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));data.entities.pop();data.entities[0].color[2]=1.1;assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));data.entities[0].color[2]=0.5;data.name=" ".into();assert_eq!(data.to_entities(),Err(MapLayoutError::InvalidValue));}
+ #[test] fn validation_reports_multiple_entity_errors_in_order(){let data=MapLayoutData{schema_version:1,name:"scene".into(),entities:vec![MapEntityData{name:"bad".into(),kind:"unknown".into(),position:[f32::NAN,0.0,0.0],rotation:[0.0;3],scale:[0.0,1.0,1.0],color:[2.0,0.0,0.0,1.0]}]};let issues=data.validate();assert!(issues.iter().any(|i|i.entity_index==Some(0)&&i.field=="kind"));assert!(issues.iter().any(|i|i.field=="position"));assert!(issues.iter().any(|i|i.field=="scale"));assert!(issues.iter().any(|i|i.field=="color"));}
 }
