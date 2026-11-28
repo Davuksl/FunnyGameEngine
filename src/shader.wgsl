@@ -212,7 +212,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let fog_density = 0.012;
     let height_factor = clamp(exp(-in.world_pos.y * 0.15), 0.0, 1.0);
     let fog_amount = clamp(1.0 - exp(-dist_to_cam * fog_density * height_factor), 0.0, 0.65);
-    let fog_color = light.ambient_color.rgb * 1.2;
+    
+    // Sun corona atmospheric forward scattering
+    let sun_scatter = max(dot(view_dir, -sun_dir), 0.0);
+    let sun_corona = pow(sun_scatter, 8.0) * light.dir_color.rgb * 0.35;
+    let fog_color = light.ambient_color.rgb * 1.2 + sun_corona;
+
     result = mix(result, fog_color, fog_amount);
 
     // Tone mapping

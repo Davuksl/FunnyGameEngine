@@ -412,8 +412,21 @@ impl EngineState {
             bytemuck::cast_slice(&[self.camera_uniform]),
         );
 
-        // Update instances buffer safely
-        let raw_instances: Vec<InstanceRaw> = self.entities.iter().map(|e| e.to_raw()).collect();
+        // Update instances buffer safely (entities + active liquid droplets)
+        let mut raw_instances: Vec<InstanceRaw> = self.entities.iter().map(|e| e.to_raw()).collect();
+        for droplet in &self.physics.particles.droplets {
+            let model = cgmath::Matrix4::from_translation(droplet.position)
+                * cgmath::Matrix4::from_scale(droplet.radius);
+            let alpha = (droplet.life / droplet.max_life).clamp(0.1, 0.9);
+            // Dynamic droplet instance
+            let raw = Entity::new(
+                "Droplet",
+                droplet.position,
+                cgmath::Vector3::new(droplet.radius, droplet.radius, droplet.radius),
+                [0.15, 0.6, 0.95, alpha],
+            ).to_raw();
+            raw_instances.push(raw);
+        }
         if raw_instances.len() > self.instance_buffer_capacity {
             let new_capacity = (raw_instances.len() * 2).max(128);
             let mut expanded_raw = raw_instances.clone();
@@ -526,7 +539,7 @@ impl EngineState {
             render_pass.draw_indexed(
                 0..self.cube_mesh.num_elements,
                 0,
-                0..self.entities.len() as u32,
+                0..(self.entities.len() + self.physics.particles.droplets.len()) as u32,
             );
         }
 
