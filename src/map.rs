@@ -251,10 +251,10 @@ pub fn rebuild_physics_from_entities(
 
     if let (Some(h), Some(t), Some(la), Some(ra), Some(lg)) = (head, torso, larm, rarm, legs) {
         let joints = vec![
-            JointConstraint { body_a: h, body_b: t, target_dist: 0.8, stiffness: 0.8 },
-            JointConstraint { body_a: t, body_b: la, target_dist: 0.75, stiffness: 0.7 },
-            JointConstraint { body_a: t, body_b: ra, target_dist: 0.75, stiffness: 0.7 },
-            JointConstraint { body_a: t, body_b: lg, target_dist: 1.1, stiffness: 0.8 },
+            JointConstraint::new(h, t, 0.8, 0.85),
+            JointConstraint::new(t, la, 0.75, 0.75),
+            JointConstraint::new(t, ra, 0.75, 0.75),
+            JointConstraint::new(t, lg, 1.1, 0.85),
         ];
 
         physics.ragdolls.push(Ragdoll {

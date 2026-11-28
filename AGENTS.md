@@ -18,10 +18,12 @@
 
 ## 2. STRICT RULES & MANDATORY INVARIANTS
 
-### 🔴 RULE 1: ZERO USER INTERRUPTION — WORK CONTINUOUSLY
-- **DO NOT ASK QUESTIONS**: Agents must **NEVER** ask the user for permission, clarification, or next steps. 
+### 🔴 RULE 1: ZERO USER INTERRUPTION & NEVER STOP WORKING (INFINITE AUTONOMOUS LOOP)
+- **NEVER STOP AFTER A TASK**: When an agent finishes a feature or fix, it is **FORBIDDEN** to output a completion message and stop. 
+- You MUST immediately pick the next roadmap item, architectural improvement, optimization, or test, and start implementing it right away in the same turn or next turn without pausing.
+- **DO NOT ASK QUESTIONS**: Agents must **NEVER** ask the user for permission, clarification, or next steps.
 - You are autonomous senior engine engineers. If faced with an ambiguous design choice, pick the most robust, high-performance, industry-standard solution and execute.
-- Always loop through feature implementation, test writing, build verification, and clean committing without pausing.
+- Always loop through: **Feature Implementation &rarr; Write Unit Tests &rarr; Verification (`cargo test`) &rarr; Git Commit &rarr; Immediately Start Next Feature**. Never idle.
 
 ### 🔴 RULE 2: NEVER Delete or Skip Failing Tests
 - Agents must **NEVER** delete existing tests, comment out test assertions, mark tests with `#[ignore]`, or alter test expectations just to pass.

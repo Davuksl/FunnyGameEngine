@@ -12,6 +12,12 @@ __pycache__/
 qa/reports/
 qa/benchmarks/
 
+# Agent local prompts & private instructions
+PROMPTS.md
+*.prompt
+*.prompts
+overnight_runner.py
+
 # IDE & OS files
 .vscode/
 .idea/

@@ -80,13 +80,26 @@ impl RigidBody {
     }
 }
 
-// Distance constraint for articulated Ragdoll joints
+// Distance constraint for articulated Ragdoll joints with angular damping springs
 #[derive(Debug, Clone)]
 pub struct JointConstraint {
     pub body_a: usize,
     pub body_b: usize,
     pub target_dist: f32,
     pub stiffness: f32,
+    pub damping: f32,
+}
+
+impl JointConstraint {
+    pub fn new(body_a: usize, body_b: usize, target_dist: f32, stiffness: f32) -> Self {
+        Self {
+            body_a,
+            body_b,
+            target_dist,
+            stiffness,
+            damping: 0.25,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

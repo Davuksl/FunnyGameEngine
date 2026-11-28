@@ -54,6 +54,33 @@ def check_branch_diff(branch):
     base_rev = out.strip()
     return base_rev != branch_rev
 
+CREATIVE_MERGE_MESSAGES = {
+    "feat/core": [
+        "merge(core): Antigravity successfully bent the laws of physics and shaders without crashing reality",
+        "merge(core): integration verified; quantum tunneling in ragdolls reduced by 99%",
+        "merge(core): shiny new render passes approved; raytraced photons now bouncing respectfully",
+    ],
+    "feat/networking": [
+        "merge(networking): OpenCode dev synced the bytes; remote ragdolls now dance in harmony",
+        "merge(networking): UDP packets successfully taught to find their way home without dropping packets",
+        "merge(audio): 3D sound waves approved; bone-crunch impacts sound gloriously crispy",
+    ],
+    "feat/maps-ui": [
+        "merge(maps-ui): Codex remodeled the playground; GM Construct is looking cozy and stylish",
+        "merge(ui): transform gizmos merged; developers can now drag cubes into the sky with dignity",
+        "merge(maps): prop presets added; pyramids of wooden crates ready for immediate detonation",
+    ],
+    "feat/gameplay-ai": [
+        "merge(gameplay): bot AI achieved rudimentary consciousness and decided to jump off the ramp",
+        "merge(gameplay): scripted sequences and animation transitions validated 100%",
+    ],
+}
+
+def get_creative_commit_message(branch):
+    import random
+    msgs = CREATIVE_MERGE_MESSAGES.get(branch, ["auto-merge: integrated passing verified branch into main"])
+    return random.choice(msgs)
+
 def merge_branch(branch, worktree_path):
     log(f"Attempting merge of {branch} into main...")
     
@@ -63,7 +90,8 @@ def merge_branch(branch, worktree_path):
         log("Working tree on main is dirty, skipping merge.")
         return False
 
-    code, out, err = run_cmd(f"git merge {branch} --no-ff -m \"auto-merge: integrate verified {branch}\"")
+    msg = get_creative_commit_message(branch)
+    code, out, err = run_cmd(f'git merge {branch} --no-ff -m "{msg}"')
     if code != 0:
         log(f"Merge conflict detected on {branch}! Aborting merge.")
         run_cmd("git merge --abort")
