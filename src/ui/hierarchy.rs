@@ -1,6 +1,9 @@
 #[derive(Debug,Clone,Default,PartialEq,Eq)] pub struct HierarchyFilter { pub query:String, pub tag:String }
 #[derive(Debug,Clone,PartialEq,Eq)] pub struct HierarchyEntry { pub entity_index:usize, pub name:String, pub tags:Vec<String> }
 impl HierarchyEntry { pub fn new(entity_index:usize,name:impl Into<String>,tags:impl IntoIterator<Item=impl Into<String>>)->Self{Self{entity_index,name:name.into(),tags:tags.into_iter().map(Into::into).collect()}} }
+/// Normalize tags at edit time, so serialized and searched labels stay stable.
+pub fn add_tag(tags:&mut Vec<String>,tag:&str)->bool{let normalized=tag.trim().to_lowercase();if normalized.is_empty()||normalized.chars().any(char::is_control)||tags.iter().any(|existing|existing.eq_ignore_ascii_case(&normalized)){return false}tags.push(normalized);tags.sort();true}
+pub fn remove_tag(tags:&mut Vec<String>,tag:&str)->bool{if let Some(index)=tags.iter().position(|existing|existing.eq_ignore_ascii_case(tag.trim())){tags.remove(index);true}else{false}}
 impl HierarchyFilter {
  pub fn matches(&self,name:&str,tags:&[String])->bool{let q=self.query.trim();(q.is_empty()||name.to_lowercase().contains(&q.to_lowercase()))&&(self.tag.trim().is_empty()||tags.iter().any(|t|t.eq_ignore_ascii_case(self.tag.trim())))}
  pub fn filtered<'a>(&self,entries:&'a[HierarchyEntry])->Vec<&'a HierarchyEntry>{entries.iter().filter(|e|self.matches(&e.name,&e.tags)).collect()}
@@ -9,4 +12,5 @@ impl HierarchyFilter {
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn filter_combines_name_and_tag(){let f=HierarchyFilter{query:"crate".into(),tag:"physics".into()};assert!(f.matches("Wood Crate",&["physics".into()]));assert!(!f.matches("Wood Crate",&["static".into()]));}
 #[test]fn filtered_entries_preserve_source_order_and_identity(){let entries=vec![HierarchyEntry::new(4,"Wood Crate",["physics","destructible"]),HierarchyEntry::new(8,"Glass Bottle",["physics","liquid"]),HierarchyEntry::new(9,"Stone Wall",["static"])];let f=HierarchyFilter{query:"o".into(),tag:"physics".into()};let found=f.filtered(&entries);assert_eq!(found.iter().map(|e|e.entity_index).collect::<Vec<_>>(),vec![4,8]);}
-#[test]fn suggestions_are_unique_case_insensitive_and_searchable(){let entries=vec![HierarchyEntry::new(0,"a",["Physics","physics","liquid"]),HierarchyEntry::new(1,"b",["static"])];let f=HierarchyFilter{tag:"phys".into(),..Default::default()};assert_eq!(f.tag_suggestions(&entries),vec!["Physics"]);}}
+#[test]fn suggestions_are_unique_case_insensitive_and_searchable(){let entries=vec![HierarchyEntry::new(0,"a",["Physics","physics","liquid"]),HierarchyEntry::new(1,"b",["static"])];let f=HierarchyFilter{tag:"phys".into(),..Default::default()};assert_eq!(f.tag_suggestions(&entries),vec!["Physics"]);}
+#[test]fn tag_edits_trim_normalize_and_deduplicate(){let mut tags=vec!["physics".into()];assert!(!add_tag(&mut tags," PHYSICS "));assert!(add_tag(&mut tags,"  Destructible "));assert_eq!(tags,vec!["destructible","physics"]);assert!(remove_tag(&mut tags,"DESTRUCTIBLE"));assert!(!remove_tag(&mut tags,"missing"));}}
