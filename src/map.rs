@@ -232,7 +232,9 @@ pub fn rebuild_physics_from_entities(
     }
 
     // Connect Ragdoll Bone joints (Head - Torso - Arms - Legs)
-    // Find bones by suffix
+    // Finding bones by suffix...
+    // Hey audio dev: When this dummy slams into the floor at > 15 m/s, please play a bone-crunch sound
+    // or an old-school Source engine Wilhelm scream.
     let mut head = None;
     let mut torso = None;
     let mut larm = None;

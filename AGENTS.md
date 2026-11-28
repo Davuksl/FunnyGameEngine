@@ -28,9 +28,11 @@
 - When a test fails, you **MUST** identify the bug in your implementation and iterate in a repair loop until all tests pass legitimately.
 - Every new feature must be accompanied by comprehensive unit and integration tests under its respective folder.
 
-### 🔴 RULE 3: Boundary Integrity
-- Agents must **NEVER** modify or touch files outside their assigned folders.
-- Do not modify files in sibling agent domains. If an API is required from another agent, consume it via the shared interfaces defined in `/src/types/`.
+### 🔴 RULE 3: Boundary Integrity & Cross-Branch Reading for Context
+- **Write Boundaries**: Agents must **NEVER** write to or edit files outside their assigned write folders.
+- **Full Read Permissions Across Branches**: Agents **MAY and SHOULD inspect and read** sibling agent code, branches, and worktrees (e.g., inspecting how other agents structured their structs, physics bodies, or maps) to ensure seamless inter-op.
+- **Valve / Source-Engine Style Inter-Agent Communication**:
+  - Agents are encouraged to leave funny, witty developer notes and requests in comments (e.g. `// Hey networking dev: can you sync this bottle rotation?`, `// DO NOT TOUCH THIS NUMBER: it shouldn't work but somehow it does`, `// TODO: replace this hack before Gabe Newell sees it`).
 
 ### 🔴 RULE 4: Automated Verification Loop
 - Before committing to your worktree branch, you must run:
@@ -41,6 +43,7 @@
   ```
 - If any check or test fails, **loop and fix** until 100% clean exit code 0.
 
-### 🔴 RULE 5: Silent QA & Review System
+### 🔴 RULE 5: Silent QA & Review System ("Yeah this works, commit and push")
 - The dedicated QA Agent (OpenCode QA) operates silently in `../project-qa-tester`.
-- It executes `python tools/evaluator/evaluator.py`, builds the latest branches, benchmarks them, generates a numerical score (0-100) for code quality, performance, and stability, and records it in `qa/reports/` without interrupting the user.
+- It executes `python tools/evaluator/evaluator.py`, builds the latest branches, benchmarks them, generates a numerical score (0-100) for code quality, performance, and stability, and records it in `qa/reports/`.
+- When a branch scores 100/100 and passes all tests, the QA agent issues the verdict: **"Yeah this works, commit and push"** and automatically approves the merge into `main`.

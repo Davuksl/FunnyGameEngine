@@ -85,14 +85,16 @@ def evaluate_target(branch_name, target_path):
 
     score = max(0, min(100, score))
     grade = "S" if score >= 95 else "A" if score >= 85 else "B" if score >= 75 else "C" if score >= 60 else "F"
+    verdict = "Yeah this works, commit and push!" if score == 100 else "Needs fixes before Gabe Newell sees it"
 
-    print(f"  -> Result for '{branch_name}': Grade {grade} ({score}/100)", flush=True)
+    print(f"  -> Result for '{branch_name}': Grade {grade} ({score}/100) - Verdict: \"{verdict}\"", flush=True)
 
     return {
         "branch": branch_name,
         "path": str(target_path),
         "score": score,
         "grade": grade,
+        "verdict": verdict,
         "deductions": deductions,
         "details": details,
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -115,12 +117,12 @@ def generate_report():
     # Markdown scorecard
     md_content = f"# 🔍 OpenCode QA Automated Review Scorecard\n\n"
     md_content += f"*Generated: {time.strftime('%Y-%m-%d %H:%M:%S')}*\n\n"
-    md_content += "| Branch | Grade | Score | Check | Tests | Issues |\n"
-    md_content += "|---|---|---|---|---|---|\n"
+    md_content += "| Branch | Grade | Score | QA Verdict | Check | Tests | Issues |\n"
+    md_content += "|---|---|---|---|---|---|---|\n"
 
     for r in results:
         issues_str = "; ".join(r["deductions"]) if r["deductions"] else "None (Clean)"
-        md_content += f"| `{r['branch']}` | **{r['grade']}** | **{r['score']}/100** | {r['details'].get('cargo_check', 'N/A')} | {r['details'].get('cargo_test', 'N/A')} | {issues_str} |\n"
+        md_content += f"| `{r['branch']}` | **{r['grade']}** | **{r['score']}/100** | **{r.get('verdict', 'N/A')}** | {r['details'].get('cargo_check', 'N/A')} | {r['details'].get('cargo_test', 'N/A')} | {issues_str} |\n"
 
     with open(markdown_report, "w", encoding="utf-8") as f:
         f.write(md_content)

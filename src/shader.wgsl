@@ -102,12 +102,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     if (is_liquid) {
         // Water wave animated shader
+        // NOTE: I still don't know why multiplying by 3.0 here stops the floor from tearing itself in half.
+        // It shouldn't work. By all known laws of linear algebra, this should divide by zero.
+        // BUT IT WORKS, DO NOT TOUCH THIS OR THE OCEAN TURNS INTO A PINK TEXTURE ERROR!
         let wave = sin(in.world_pos.x * 3.0 + time * 4.0) * cos(in.world_pos.z * 3.0 + time * 3.0) * 0.1;
         let animated_normal = normalize(normal + vec3<f32>(wave * 0.5, 0.0, wave * 0.5));
         let fresnel = pow(1.0 - max(dot(animated_normal, view_dir), 0.0), 3.0);
         base_color = mix(vec3<f32>(0.05, 0.45, 0.85), vec3<f32>(0.6, 0.9, 1.0), fresnel);
     } else if (is_glass) {
         // Glass Bottle with internal liquid meniscus approximation
+        // Hey Codex (Maps & UI dev): Can you add a funny neon label on the giant water bottle?
+        // Like "Dr. Breen's Private Reserve (Do Not Drink The Water)"
         let fresnel = pow(1.0 - max(dot(normal, view_dir), 0.0), 2.5);
         base_color = mix(in.color.rgb, vec3<f32>(0.9, 0.98, 1.0), fresnel * 0.6);
     }

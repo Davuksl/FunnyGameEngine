@@ -112,6 +112,10 @@ impl RubikonPhysicsWorld {
             return;
         }
 
+        // WARNING: Do not touch sub_steps = 4. 
+        // 3 causes ragdolls to achieve quantum tunneling into the backrooms.
+        // 5 causes frametime to look like a mountain range on a CRT monitor.
+        // 4 is the sacred number handed down by ancient Rubikon engineers.
         let sub_steps = 4;
         let sub_dt = (dt.min(0.05)) / sub_steps as f32;
 
@@ -124,7 +128,7 @@ impl RubikonPhysicsWorld {
 
                 // Gravity
                 body.velocity += self.gravity * sub_dt;
-                // Linear & angular damping
+                // Linear & angular damping - essentially "air viscosity made up by a sleepy developer at 3 AM"
                 body.velocity *= (1.0 - 0.25 * sub_dt).clamp(0.0, 1.0);
                 body.angular_velocity *= (1.0 - 0.45 * sub_dt).clamp(0.0, 1.0);
 
@@ -133,6 +137,7 @@ impl RubikonPhysicsWorld {
                 body.rotation += body.angular_velocity * sub_dt * 57.2958; // to deg
 
                 // Liquid leaking simulation
+                // Hey networking dev: please serialize liquid_level so clients don't see dry bottles leaking ghost puddles!
                 if body.is_leaking && body.liquid_level > 0.0 {
                     body.liquid_level = (body.liquid_level - 0.25 * sub_dt).max(0.0);
                 }

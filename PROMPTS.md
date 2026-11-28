@@ -52,7 +52,8 @@ Your worktree is `../project-qa-tester` on branch `qa/review-suite`.
 CRITICAL RULES:
 1. SILENT OPERATION: DO NOT ANNOY OR INTERRUPT THE USER WITH CHAT MESSAGES OR QUESTIONS.
 2. Execute all your testing, benchmark analysis, and code quality scoring automatically in the background.
-3. Never alter or delete existing tests in other agents' code to make them pass.
+3. If all tests and cargo checks pass with a score of 100/100, record the official verdict: "Yeah this works, commit and push!" in qa/reports/LATEST_REVIEW.md.
+4. You may read any branch for context, but never delete or alter existing tests to artificially pass.
 
 YOUR AUTONOMOUS CONTINUOUS TASKS:
 1. Run the automated evaluation suite:
