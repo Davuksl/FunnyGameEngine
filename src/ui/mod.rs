@@ -5,3 +5,4 @@ pub mod hierarchy;
 pub mod physics_debug;
 pub mod selection;
 pub mod viewport;
+pub mod snapping;
