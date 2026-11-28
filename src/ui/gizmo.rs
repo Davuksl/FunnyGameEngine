@@ -1,0 +1,10 @@
+use cgmath::Vector3;
+#[derive(Debug,Clone,Copy,PartialEq,Eq)] pub enum GizmoMode { Translate, Rotate, Scale }
+#[derive(Debug,Clone,Copy,PartialEq,Eq)] pub enum Axis { X,Y,Z }
+#[derive(Debug,Clone,Copy,PartialEq)] pub struct TransformGizmo { pub mode:GizmoMode, pub active_axis:Option<Axis>, pub world_space:bool }
+impl Default for TransformGizmo { fn default()->Self{Self{mode:GizmoMode::Translate,active_axis:None,world_space:true}} }
+impl TransformGizmo {
+ pub fn apply(&self, position:&mut Vector3<f32>, rotation:&mut Vector3<f32>, scale:&mut Vector3<f32>, delta:f32){let axis=match self.active_axis{Some(Axis::X)=>Vector3::new(1.0,0.0,0.0),Some(Axis::Y)=>Vector3::new(0.0,1.0,0.0),Some(Axis::Z)=>Vector3::new(0.0,0.0,1.0),None=>return};match self.mode{GizmoMode::Translate=>*position+=axis*delta,GizmoMode::Rotate=>*rotation+=axis*delta,GizmoMode::Scale=>{let change=(1.0+delta).max(0.01);*scale=Vector3::new((scale.x+axis.x*(change-1.0)).max(0.01),(scale.y+axis.y*(change-1.0)).max(0.01),(scale.z+axis.z*(change-1.0)).max(0.01));}}}
+ pub fn ui(&mut self,ui:&mut egui::Ui){ui.horizontal(|ui|{ui.selectable_value(&mut self.mode,GizmoMode::Translate,"Translate");ui.selectable_value(&mut self.mode,GizmoMode::Rotate,"Rotate");ui.selectable_value(&mut self.mode,GizmoMode::Scale,"Scale");});ui.horizontal(|ui|{for (axis,label) in [(Axis::X,"X"),(Axis::Y,"Y"),(Axis::Z,"Z")]{ui.selectable_value(&mut self.active_axis,Some(axis),label);}});ui.checkbox(&mut self.world_space,"World space");}
+}
+#[cfg(test)]mod tests{use super::*;#[test]fn selected_axis_applies_mode_delta(){let mut p=Vector3::new(0.0,0.0,0.0);let(mut r,mut s)=(p,Vector3::new(1.0,1.0,1.0));let mut g=TransformGizmo::default();g.active_axis=Some(Axis::X);g.apply(&mut p,&mut r,&mut s,2.0);assert_eq!(p.x,2.0);g.mode=GizmoMode::Scale;g.apply(&mut p,&mut r,&mut s,-2.0);assert_eq!(s.x,0.01);}}
