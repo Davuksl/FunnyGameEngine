@@ -11,6 +11,7 @@ pub mod interpolation;
 pub mod delta_compression;
 pub mod connection;
 pub mod interest;
+pub mod bandwidth;
 
 use cgmath::Vector3;
 use crate::types::{EntityCategory, NetworkSyncPacket};

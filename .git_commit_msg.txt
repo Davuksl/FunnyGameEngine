@@ -1,1 +1,1 @@
-\"feat(audio): add occlusion system and reverb falloff fix\"  
+\"feat(networking): add adaptive bandwidth manager with quality levels\"  
