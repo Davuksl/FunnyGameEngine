@@ -2,6 +2,8 @@ use cgmath::Vector3;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewportBounds { pub min:Vector3<f32>, pub max:Vector3<f32> }
+#[derive(Debug,Clone,Copy,PartialEq)]
+pub struct CameraFrame { pub target:Vector3<f32>,pub distance:f32 }
 
 impl ViewportBounds {
     /// Compute axis-aligned world bounds for entities with Euler rotations in
@@ -35,8 +37,10 @@ impl ViewportBounds {
     /// Return a camera distance that fits the bounding sphere in a perspective
     /// view. `vertical_fov_radians` must be finite and between zero and pi.
     pub fn fit_distance(self,vertical_fov_radians:f32)->Option<f32>{if !vertical_fov_radians.is_finite()||vertical_fov_radians<=0.0||vertical_fov_radians>=std::f32::consts::PI{return None}Some(self.radius()/(vertical_fov_radians*0.5).tan()*1.15)}
+    pub fn camera_frame(self,vertical_fov_radians:f32,min_distance:f32,max_distance:f32)->Option<CameraFrame>{if !min_distance.is_finite()||!max_distance.is_finite()||min_distance<=0.0||max_distance<min_distance{return None}let distance=self.fit_distance(vertical_fov_radians)?.clamp(min_distance,max_distance);Some(CameraFrame{target:self.center(),distance})}
 }
 
 #[cfg(test)]mod tests{use super::*;use cgmath::InnerSpace;#[test]fn bounds_center_and_fit_distance_cover_entities(){let b=ViewportBounds::from_transforms([(Vector3::new(-2.0,0.0,1.0),Vector3::new(1.0,2.0,1.0)),(Vector3::new(4.0,2.0,-1.0),Vector3::new(2.0,1.0,1.0))]).unwrap();assert_eq!(b.center(),Vector3::new(1.0,1.0,0.0));assert!(b.fit_distance(1.0).unwrap()>b.radius());}
 #[test]fn empty_or_invalid_inputs_are_safe(){assert!(ViewportBounds::from_transforms(std::iter::empty()).is_none());assert!(ViewportBounds::from_transforms([(Vector3::new(f32::NAN,0.0,0.0),Vector3::new(1.0,1.0,1.0))]).is_none());let b=ViewportBounds{min:Vector3::new(0.0,0.0,0.0),max:Vector3::new(0.0,0.0,0.0)};assert_eq!(b.radius(),0.5);assert!(b.fit_distance(0.0).is_none());}
-#[test]fn rotated_long_prop_expands_world_bounds(){let bounds=ViewportBounds::from_entity_transforms([(Vector3::new(0.0,0.0,0.0),Vector3::new(4.0,0.25,0.25),Vector3::new(0.0,0.0,90.0))]).unwrap();assert!(bounds.max.y>3.9);assert!(bounds.max.x<0.3);}}
+#[test]fn rotated_long_prop_expands_world_bounds(){let bounds=ViewportBounds::from_entity_transforms([(Vector3::new(0.0,0.0,0.0),Vector3::new(4.0,0.25,0.25),Vector3::new(0.0,0.0,90.0))]).unwrap();assert!(bounds.max.y>3.9);assert!(bounds.max.x<0.3);}
+#[test]fn camera_frame_targets_center_and_clamps_distance(){let b=ViewportBounds{min:Vector3::new(-1.0,-1.0,-1.0),max:Vector3::new(1.0,1.0,1.0)};let frame=b.camera_frame(1.0,2.0,3.0).unwrap();assert_eq!(frame.target,Vector3::new(0.0,0.0,0.0));assert!(frame.distance>=2.0&&frame.distance<=3.0);assert!(b.camera_frame(1.0,4.0,3.0).is_none());}}
