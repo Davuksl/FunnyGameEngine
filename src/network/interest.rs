@@ -2,7 +2,7 @@
 //! Reduces bandwidth by only sending entities relevant to each client
 
 use std::collections::{HashMap, HashSet};
-use cgmath::{Vector3, MetricSpace, InnerSpace};
+use cgmath::{Vector3, MetricSpace, InnerSpace, Zero};
 use crate::network::{EntityState, config::*};
 use crate::types::EntityCategory;
 
@@ -72,7 +72,7 @@ impl SpatialGrid {
         }
     }
 
-    pub fn query_radius(&self, center: Vector3<f32>, radius: f32) -> HashSet<u32> {
+    pub fn query_radius(&self, center: Vector3<f32>, radius: f32, entity_positions: &HashMap<u32, Vector3<f32>>) -> HashSet<u32> {
         let mut result = HashSet::new();
         let cell_radius = (radius / self.cell_size).ceil() as i32;
         let center_cell = self.world_to_cell(center);
@@ -83,7 +83,7 @@ impl SpatialGrid {
                     let cell = (center_cell.0 + dx, center_cell.1 + dy, center_cell.2 + dz);
                     if let Some(entities) = self.cells.get(&cell) {
                         for &entity_id in entities {
-                            if let Some(&pos) = self.get_entity_pos(entity_id) {
+                            if let Some(&pos) = entity_positions.get(&entity_id) {
                                 if (pos - center).magnitude2() <= radius * radius {
                                     result.insert(entity_id);
                                 }
@@ -94,11 +94,6 @@ impl SpatialGrid {
             }
         }
         result
-    }
-
-    fn get_entity_pos(&self, entity_id: u32) -> Option<&Vector3<f32>> {
-        // Would need reverse lookup - simplified for now
-        None
     }
 }
 
@@ -174,7 +169,7 @@ impl InterestManager {
         };
 
         // Query spatial grid for nearby entities
-        let candidates = self.spatial_grid.query_radius(region.center, region.radius);
+        let candidates = self.spatial_grid.query_radius(region.center, region.radius, &self.entity_positions);
         
         // Filter by priority layers and max entities
         let mut result: Vec<_> = candidates.into_iter()
@@ -208,6 +203,7 @@ impl InterestManager {
 mod tests {
     use super::*;
     use cgmath::Vector3;
+    use std::collections::HashMap;
 
     #[test]
     fn test_spatial_grid() {
@@ -216,11 +212,15 @@ mod tests {
             Vector3::new(100.0, 100.0, 100.0),
         ));
         
+        let mut positions = HashMap::new();
         grid.insert(1, Vector3::new(5.0, 5.0, 5.0));
+        positions.insert(1, Vector3::new(5.0, 5.0, 5.0));
         grid.insert(2, Vector3::new(15.0, 5.0, 5.0));
+        positions.insert(2, Vector3::new(15.0, 5.0, 5.0));
         grid.insert(3, Vector3::new(50.0, 50.0, 50.0));
+        positions.insert(3, Vector3::new(50.0, 50.0, 50.0));
         
-        let nearby = grid.query_radius(Vector3::new(0.0, 0.0, 0.0), 20.0);
+        let nearby = grid.query_radius(Vector3::new(0.0, 0.0, 0.0), 20.0, &positions);
         assert!(nearby.contains(&1));
         assert!(nearby.contains(&2));
         assert!(!nearby.contains(&3));
