@@ -205,13 +205,50 @@ impl ReverbZoneManager {
 
     /// Get reverb send level for a source at position
     pub fn get_reverb_send(&self, position: Vector3<f32>) -> f32 {
-        self.get_reverb_at(position)
-            .map(|props| {
-                // Convert wet level from dB to linear
-                let wet_linear = 10.0f32.powf(props.wet_level / 20.0);
-                wet_linear.clamp(0.0, 1.0)
-            })
-            .unwrap_or(0.0)
+        self.get_reverb_send_with_weight(position).0
+    }
+
+    /// Get reverb send level with weight for a source at position
+    pub fn get_reverb_send_with_weight(&self, position: Vector3<f32>) -> (f32, f32) {
+        let mut best_zone: Option<&ReverbZone> = None;
+        let mut best_weight = 0.0f32;
+
+        for zone in &self.zones {
+            let distance = (position - zone.center).magnitude();
+            
+            if distance <= zone.radius + zone.falloff_distance {
+                let weight = if distance <= zone.radius {
+                    1.0
+                } else {
+                    // Falloff zone
+                    1.0 - (distance - zone.radius) / zone.falloff_distance
+                };
+                
+                let effective_weight = weight * (zone.priority as f32 + 1.0);
+                
+                if effective_weight > best_weight {
+                    best_weight = effective_weight;
+                    best_zone = Some(zone);
+                }
+            }
+        }
+
+        best_zone.map(|zone| {
+            // Convert wet level from dB to linear
+            let wet_linear = 10.0f32.powf(zone.reverb_properties.wet_level / 20.0);
+            let weight = if best_weight > 0.0 { 
+                // Calculate actual weight for this zone
+                let distance = (position - zone.center).magnitude();
+                if distance <= zone.radius {
+                    1.0
+                } else {
+                    1.0 - (distance - zone.radius) / zone.falloff_distance
+                }
+            } else {
+                0.0
+            };
+            (wet_linear.clamp(0.0, 1.0) * weight, weight)
+        }).unwrap_or((0.0, 0.0))
     }
 
     /// Get all zones affecting a position (for debugging/visualization)
@@ -280,9 +317,13 @@ mod tests {
         let send = manager.get_reverb_send(Vector3::new(0.0, 0.0, 0.0));
         assert!(send > 0.0);
         
-        // At edge - reduced
+        // At edge (radius) - still full reverb
         let send_edge = manager.get_reverb_send(Vector3::new(10.0, 0.0, 0.0));
-        assert!(send_edge < send);
+        assert_eq!(send_edge, send);
+        
+        // In falloff zone - reduced
+        let send_falloff = manager.get_reverb_send(Vector3::new(12.0, 0.0, 0.0));
+        assert!(send_falloff < send);
         
         // Outside falloff - no reverb
         let send_out = manager.get_reverb_send(Vector3::new(25.0, 0.0, 0.0));

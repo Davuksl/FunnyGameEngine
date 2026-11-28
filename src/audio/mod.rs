@@ -7,6 +7,8 @@ pub mod triggers;
 pub mod listener;
 pub mod bus;
 pub mod source;
+pub mod occlusion;
+pub mod reverb;
 
 use cgmath::Vector3;
 pub use crate::network::packet::AudioTriggerType;
