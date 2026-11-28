@@ -2,3 +2,4 @@
 pub mod playground_tools;
 pub mod transform_history;
 pub mod duplication;
+pub mod layout_session;
