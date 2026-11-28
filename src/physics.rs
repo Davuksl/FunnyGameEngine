@@ -73,6 +73,7 @@ impl RigidBody {
 }
 
 // Distance constraint for articulated Ragdoll joints
+#[derive(Debug, Clone)]
 pub struct JointConstraint {
     pub body_a: usize,
     pub body_b: usize,
