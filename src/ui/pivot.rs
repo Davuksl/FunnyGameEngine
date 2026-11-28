@@ -1,0 +1,7 @@
+use cgmath::Vector3;
+
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]pub enum PivotMode{Median,BoundsCenter,ActiveEntity}
+pub fn pivot_position(mode:PivotMode,positions:&[(u64,Vector3<f32>)],active:Option<u64>)->Option<Vector3<f32>>{let valid:Vec<_>=positions.iter().filter(|(_,p)|p.x.is_finite()&&p.y.is_finite()&&p.z.is_finite()).collect();if valid.is_empty(){return None}match mode{PivotMode::Median=>Some(valid.iter().fold(Vector3::new(0.0,0.0,0.0),|sum,(_,p)|sum+**p)/valid.len() as f32),PivotMode::BoundsCenter=>{let first=valid[0].1;let(mut min,mut max)=(*first,*first);for(_,p)in valid.iter().skip(1){min.x=min.x.min(p.x);min.y=min.y.min(p.y);min.z=min.z.min(p.z);max.x=max.x.max(p.x);max.y=max.y.max(p.y);max.z=max.z.max(p.z);}Some((min+max)*0.5)},PivotMode::ActiveEntity=>{let id=active?;valid.iter().find(|(entity_id,_)|**entity_id==id).map(|(_,p)|**p)}}}
+
+#[cfg(test)]mod tests{use super::*;#[test]fn pivot_modes_resolve_expected_positions(){let entries=[(3,Vector3::new(0.0,0.0,0.0)),(8,Vector3::new(4.0,2.0,0.0))];assert_eq!(pivot_position(PivotMode::Median,&entries,None),Some(Vector3::new(2.0,1.0,0.0)));assert_eq!(pivot_position(PivotMode::BoundsCenter,&entries,None),Some(Vector3::new(2.0,1.0,0.0)));assert_eq!(pivot_position(PivotMode::ActiveEntity,&entries,Some(8)),Some(Vector3::new(4.0,2.0,0.0)));}
+#[test]fn pivot_handles_missing_active_and_invalid_positions(){assert_eq!(pivot_position(PivotMode::ActiveEntity,&[(1,Vector3::new(0.0,0.0,0.0))],None),None);assert_eq!(pivot_position(PivotMode::Median,&[(1,Vector3::new(f32::NAN,0.0,0.0))],None),None);}}
