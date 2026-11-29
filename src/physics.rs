@@ -250,6 +250,7 @@ pub struct FunnyPhysicsWorld {
     pub bodies: Vec<RigidBody>,
     pub ragdolls: Vec<Ragdoll>,
     pub particles: ParticlePool,
+    pub spatial_grid: SpatialHashGrid,
     pub gravity: Vector3<f32>,
     pub floor_y: f32,
     pub enabled: bool,
@@ -261,6 +262,7 @@ impl FunnyPhysicsWorld {
             bodies: Vec::new(),
             ragdolls: Vec::new(),
             particles: ParticlePool::new(1024),
+            spatial_grid: SpatialHashGrid::new(2.0),
             gravity: Vector3::new(0.0, -18.0, 0.0),
             floor_y: 0.0,
             enabled: true,
@@ -410,10 +412,19 @@ impl FunnyPhysicsWorld {
                 }
             }
 
-            // 3. Simple Box-Box & Body-Body Repulsion Collision Solver
+            // 3. Broad-phase SpatialHashGrid + Narrow-phase Repulsion Collision Solver
+            self.spatial_grid.clear();
             let body_count = self.bodies.len();
             for i in 0..body_count {
-                for j in (i + 1)..body_count {
+                self.spatial_grid.insert(i, self.bodies[i].position);
+            }
+
+            for i in 0..body_count {
+                let nearby = self.spatial_grid.query_nearby(self.bodies[i].position);
+                for j in nearby {
+                    if j <= i {
+                        continue;
+                    }
                     let pos_a = self.bodies[i].position;
                     let pos_b = self.bodies[j].position;
                     let delta = pos_b - pos_a;
