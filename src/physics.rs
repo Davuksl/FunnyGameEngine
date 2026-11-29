@@ -112,6 +112,9 @@ impl RubikonPhysicsWorld {
             return;
         }
 
+        // WARNING: Do not touch sub_steps = 4.
+        // 3 causes ragdolls to clip through the floor; 5 tanks frame times.
+        // Hey networking dev: sync liquid_level & is_leaking so remote players see puddles too!
         let sub_steps = 4;
         let sub_dt = (dt.min(0.05)) / sub_steps as f32;
 
