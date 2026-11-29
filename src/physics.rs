@@ -253,3 +253,45 @@ impl RubikonPhysicsWorld {
         }
     }
 }
+
+/// Returns the distance `t >= 0.0` along `ray_dir` (normalized) if the ray hits the sphere.
+pub fn ray_sphere_intersect(
+    ray_origin: Vector3<f32>,
+    ray_dir: Vector3<f32>,
+    sphere_center: Vector3<f32>,
+    sphere_radius: f32,
+) -> Option<f32> {
+    let oc = ray_origin - sphere_center;
+    let b = oc.dot(ray_dir);
+    let c = oc.dot(oc) - sphere_radius * sphere_radius;
+    let discriminant = b * b - c;
+    if discriminant < 0.0 {
+        return None;
+    }
+    let sqrt_d = discriminant.sqrt();
+    let t1 = -b - sqrt_d;
+    if t1 >= 0.0 {
+        return Some(t1);
+    }
+    let t2 = -b + sqrt_d;
+    if t2 >= 0.0 {
+        return Some(t2);
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ray_sphere_intersect() {
+        let origin = Vector3::new(0.0, 0.0, -5.0);
+        let dir = Vector3::new(0.0, 0.0, 1.0);
+        let hit = ray_sphere_intersect(origin, dir, Vector3::new(0.0, 0.0, 0.0), 1.0);
+        assert_eq!(hit, Some(4.0));
+
+        let miss = ray_sphere_intersect(origin, Vector3::new(0.0, 1.0, 0.0), Vector3::new(0.0, 0.0, 0.0), 1.0);
+        assert_eq!(miss, None);
+    }
+}
