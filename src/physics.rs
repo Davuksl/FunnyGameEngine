@@ -1,4 +1,52 @@
 use cgmath::*;
+use std::collections::HashMap;
+
+#[derive(Debug, Clone)]
+pub struct SpatialHashGrid {
+    pub cell_size: f32,
+    cells: HashMap<(i32, i32, i32), Vec<usize>>,
+}
+
+impl SpatialHashGrid {
+    pub fn new(cell_size: f32) -> Self {
+        Self {
+            cell_size: cell_size.max(0.1),
+            cells: HashMap::new(),
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.cells.clear();
+    }
+
+    fn cell_coords(&self, pos: Vector3<f32>) -> (i32, i32, i32) {
+        (
+            (pos.x / self.cell_size).floor() as i32,
+            (pos.y / self.cell_size).floor() as i32,
+            (pos.z / self.cell_size).floor() as i32,
+        )
+    }
+
+    pub fn insert(&mut self, body_idx: usize, pos: Vector3<f32>) {
+        let key = self.cell_coords(pos);
+        self.cells.entry(key).or_default().push(body_idx);
+    }
+
+    pub fn query_nearby(&self, pos: Vector3<f32>) -> Vec<usize> {
+        let (cx, cy, cz) = self.cell_coords(pos);
+        let mut nearby = Vec::new();
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    if let Some(list) = self.cells.get(&(cx + dx, cy + dy, cz + dz)) {
+                        nearby.extend_from_slice(list);
+                    }
+                }
+            }
+        }
+        nearby
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ColliderType {
@@ -444,6 +492,19 @@ mod tests {
         }
 
         assert!(world.bodies[0].position.y >= 0.5, "Body should be clamped above floor");
+    }
+
+    #[test]
+    fn test_spatial_hash_grid_query() {
+        let mut grid = SpatialHashGrid::new(2.0);
+        grid.insert(0, Vector3::new(0.5, 0.5, 0.5));
+        grid.insert(1, Vector3::new(1.5, 0.5, 0.5));
+        grid.insert(2, Vector3::new(20.0, 0.0, 20.0));
+
+        let nearby = grid.query_nearby(Vector3::new(0.5, 0.5, 0.5));
+        assert!(nearby.contains(&0));
+        assert!(nearby.contains(&1));
+        assert!(!nearby.contains(&2), "Distant body should not be in nearby cells");
     }
 
     #[test]
