@@ -76,7 +76,63 @@ cargo run --release
 
 ---
 
-## Control Reference
+## Crate Rush (the bundled game)
+
+`cargo run --release` drops you straight into **Crate Rush**: you have 2:30 to get
+every crate on the map into the raised water tub. Crates sink when they land inside
+it. Sink several within 4 seconds of each other for a combo multiplier, finish early
+for a time bonus, and dunk the test dummy for a one-off bonus. Two crates are on the
+white building's roof - take the stairs.
+
+Movement is classic arena-shooter style: ground friction and acceleration, capped
+air acceleration (so air strafing and bunny hopping work - hold Space to hop,
+strafe and turn the mouse the same way to build speed), crouch and crouch-jump,
+step-up for stairs. Simulation runs at a fixed 120 Hz, so it plays the same at any FPS.
+
+| Action | Input |
+|---|---|
+| Move | `W` `A` `S` `D` |
+| Jump (hold to auto-hop) | `Space` |
+| Crouch | `Ctrl` or `C` |
+| Walk | `Left Shift` |
+| Grab / drop object | `E` |
+| Throw held object / punt | `Left Mouse` |
+| Restart round | `R` |
+| Pause / release mouse | `Esc` (click to resume) |
+| Host lobby / invite friends | `H` / `I` |
+| Leave lobby | `L` |
+| Toggle editor (host / solo only) | `F1` |
+
+## Multiplayer (Steam, co-op up to 8)
+
+Requires the Steam desktop client to be running and logged in on every PC; friends
+must be Steam friends with the host. Without Steam the game just runs solo.
+
+1. Host presses **H** - a friends-only lobby opens and the Steam invite dialog pops up
+   (press **I** any time to invite more people).
+2. Friends accept the invite, or use **Join Game** on the host's Steam profile.
+   If their game isn't running, Steam launches it and joins automatically.
+3. Everyone shares one round: same crates, same clock, one team score. The scoreboard
+   (top right) credits whoever last touched each crate that sinks.
+4. **L** leaves the lobby and returns to solo play. **R** (anyone) restarts the round.
+
+How it works: the host is authoritative for props, score and the timer; each player
+moves their own character locally (no input lag) and reports it ~30x/s; grabs, throws
+and punts are sent to the host as actions; the host streams prop snapshots ~20x/s over
+Steam P2P (`ISteamNetworkingMessages`, so NAT punch-through and relays come free).
+Code: `src/network/protocol.rs` (wire format), `session.rs` (host/client logic, fully
+tested over an in-memory loopback), `steam.rs` (lobbies + transport).
+
+**App ID:** the game uses Steam's public test app ID **480** ("Spacewar") so you can
+test right away - Steam will show you as playing Spacewar. To ship, get your own app
+ID through Steam Direct and change `STEAM_APP_ID` in `src/network/steam.rs`.
+
+**Shipping the .exe:** `cargo run` finds `steam_api64.dll` automatically. If you copy
+`target/release/funny_game_engine.exe` somewhere else, copy `steam_api64.dll` from
+`target/release/build/steamworks-sys-*/out/` next to it. Build without Steam:
+`cargo build --release --no-default-features`.
+
+## Editor Controls (F1)
 
 | Action | Input Mapping |
 |---|---|

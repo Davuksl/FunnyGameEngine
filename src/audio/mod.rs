@@ -21,7 +21,7 @@ impl AudioSource {
     }
 
     /// Calculates spatial gain and stereo panning [-1.0 (left), 1.0 (right)]
-    pub fn calculate_spatial(&self, listener_pos: Point3<f32>, listener_forward: Vector3<f32>, listener_right: Vector3<f32>) -> (f32, f32) {
+    pub fn calculate_spatial(&self, listener_pos: Point3<f32>, _listener_forward: Vector3<f32>, listener_right: Vector3<f32>) -> (f32, f32) {
         let delta = self.position - listener_pos;
         let dist = delta.magnitude();
 

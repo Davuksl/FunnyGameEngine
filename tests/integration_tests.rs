@@ -7,10 +7,9 @@
 //! - Gameplay/AI/Scripting (Gameplay Dev)
 
 use cgmath::{Vector3, InnerSpace};
-use funny_game_engine::types::*;
 use funny_game_engine::map::{build_gm_construct_playground, rebuild_physics_from_entities};
-use funny_game_engine::model::{Entity, EntityType};
-use funny_game_engine::physics::{FunnyPhysicsWorld, RigidBody, ColliderType};
+use funny_game_engine::model::EntityType;
+use funny_game_engine::physics::{FunnyPhysicsWorld, RigidBody};
 
 #[test]
 fn test_map_build_creates_all_expected_entities() {
@@ -94,7 +93,7 @@ fn test_physics_step_applies_gravity_and_collision() {
     world.floor_y = 0.0;
     
     // Create a dynamic body above the floor
-    let mut body = RigidBody::new_box(
+    let body = RigidBody::new_box(
         Vector3::new(0.0, 5.0, 0.0),
         Vector3::new(0.5, 0.5, 0.5),
         1.0,
@@ -421,7 +420,7 @@ fn test_physics_sleep_system() {
     world.floor_y = 0.0;
     
     // Create body that will come to rest on floor
-    let mut body = RigidBody::new_box(
+    let body = RigidBody::new_box(
         Vector3::new(0.0, 1.0, 0.0),
         Vector3::new(0.5, 0.5, 0.5),
         1.0,

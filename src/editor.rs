@@ -398,6 +398,7 @@ impl EditorState {
                         }
 
                         if let Some(idx) = closest_idx {
+                            let mut destroyed_entity = None;
                             let b = &mut physics.bodies[idx];
                             b.apply_impulse(forward * 25.0 + cgmath::Vector3::new(0.0, 5.0, 0.0));
                             if b.is_water_bottle {
@@ -406,14 +407,17 @@ impl EditorState {
                             if b.is_destructible {
                                 b.health -= 50.0;
                                 if b.health <= 0.0 {
-                                    // Burst splinter chunks into physics world
-                                    physics.particles.spawn_debris_burst(b.position, 12);
-                                    // Destroy crate effect: shrink scale
-                                    if let Some(e_idx) = b.entity_index {
-                                        if e_idx < entities.len() {
-                                            entities[e_idx].scale *= 0.5;
-                                        }
-                                    }
+                                    destroyed_entity = b.entity_index;
+                                    let pos = b.position;
+                                    physics.particles.spawn_debris_burst(pos, 12);
+                                }
+                            }
+                            // Smashed crates are removed instead of shrinking forever.
+                            if let Some(e_idx) = destroyed_entity {
+                                if e_idx < entities.len() {
+                                    entities.remove(e_idx);
+                                    self.selected_entity_index = None;
+                                    *need_rebuild_physics = true;
                                 }
                             }
                         }

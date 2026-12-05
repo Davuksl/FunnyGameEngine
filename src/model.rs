@@ -103,8 +103,16 @@ pub enum EntityType {
     Structure,
 }
 
-#[derive(Debug, Clone)]
+static NEXT_ENTITY_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn next_entity_id() -> u64 {
+    NEXT_ENTITY_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Entity {
+    /// Stable identity that survives the entity list being reordered.
+    pub id: u64,
     pub name: String,
     pub position: Vector3<f32>,
     pub rotation: Vector3<f32>, // Euler angles in degrees
@@ -117,6 +125,7 @@ pub struct Entity {
 impl Entity {
     pub fn new(name: &str, position: Vector3<f32>, scale: Vector3<f32>, color: [f32; 4]) -> Self {
         Self {
+            id: next_entity_id(),
             name: name.to_string(),
             position,
             rotation: Vector3::new(0.0, 0.0, 0.0),
@@ -135,6 +144,7 @@ impl Entity {
         entity_type: EntityType,
     ) -> Self {
         Self {
+            id: next_entity_id(),
             name: name.to_string(),
             position,
             rotation: Vector3::new(0.0, 0.0, 0.0),
@@ -163,10 +173,27 @@ impl Entity {
 }
 
 #[repr(C)]
-#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+#[derive(Copy, Clone, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct InstanceRaw {
-    model: [[f32; 4]; 4],
-    color: [f32; 4],
+    pub model: [[f32; 4]; 4],
+    pub color: [f32; 4],
+}
+
+impl InstanceRaw {
+    /// Axis-aligned instance (no rotation) - cheap path for particles.
+    pub fn from_position_scale(position: Vector3<f32>, scale: Vector3<f32>, color: [f32; 4]) -> Self {
+        let model = Matrix4::from_translation(position)
+            * Matrix4::from_nonuniform_scale(scale.x, scale.y, scale.z);
+        Self { model: model.into(), color }
+    }
+
+    pub fn is_transparent(&self) -> bool {
+        self.color[3] < 0.99
+    }
+
+    pub fn translation(&self) -> Vector3<f32> {
+        Vector3::new(self.model[3][0], self.model[3][1], self.model[3][2])
+    }
 }
 
 impl InstanceRaw {

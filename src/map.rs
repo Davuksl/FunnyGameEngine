@@ -1,6 +1,20 @@
 use cgmath::*;
 use crate::model::{Entity, EntityType};
-use crate::physics::{JointConstraint, Ragdoll, RigidBody, FunnyPhysicsWorld};
+use crate::physics::{FunnyPhysicsWorld, JointConstraint, Ragdoll, RigidBody, StaticBox};
+use std::collections::HashMap;
+
+/// Inside of the raised water tub (x/z centre, inner half size, floor height, rim height).
+pub const POOL_CENTER: [f32; 2] = [10.0, 10.0];
+pub const POOL_INNER_HALF: f32 = 4.6;
+pub const POOL_FLOOR_Y: f32 = 0.4;
+pub const POOL_RIM_TOP_Y: f32 = 1.6;
+
+/// True if a point is inside the tub, below the rim.
+pub fn point_in_pool(p: Vector3<f32>) -> bool {
+    (p.x - POOL_CENTER[0]).abs() < POOL_INNER_HALF
+        && (p.z - POOL_CENTER[1]).abs() < POOL_INNER_HALF
+        && p.y < POOL_RIM_TOP_Y
+}
 
 pub fn build_gm_construct_playground(
     entities: &mut Vec<Entity>,
@@ -67,11 +81,38 @@ pub fn build_gm_construct_playground(
         EntityType::Structure,
     ));
 
-    // Water Surface Plane (uses animated wave shader)
+    // Tub rim: four walls so the pool is something you have to lob things into.
+    let rim_half_h = (POOL_RIM_TOP_Y - POOL_FLOOR_Y) / 2.0;
+    let rim_y = POOL_FLOOR_Y + rim_half_h;
+    let (cx, cz, r) = (POOL_CENTER[0], POOL_CENTER[1], POOL_INNER_HALF);
+    let rims = [
+        ("Water_Pool_Rim_North", Vector3::new(cx, rim_y, cz - r - 0.2), Vector3::new(r + 0.4, rim_half_h, 0.2)),
+        ("Water_Pool_Rim_South", Vector3::new(cx, rim_y, cz + r + 0.2), Vector3::new(r + 0.4, rim_half_h, 0.2)),
+        ("Water_Pool_Rim_West", Vector3::new(cx - r - 0.2, rim_y, cz), Vector3::new(0.2, rim_half_h, r)),
+        ("Water_Pool_Rim_East", Vector3::new(cx + r + 0.2, rim_y, cz), Vector3::new(0.2, rim_half_h, r)),
+    ];
+    for (name, pos, half) in rims {
+        entities.push(Entity::new_with_type(name, pos, half, [0.55, 0.57, 0.6, 1.0], EntityType::Structure));
+    }
+
+    // Stairs up the side of the white building, so the roof is reachable on foot.
+    // Each step rises 0.4m - just under the player's step-up height.
+    for k in 0..20 {
+        let top = (k + 1) as f32 * 0.4;
+        entities.push(Entity::new_with_type(
+            &format!("Building_Stair_{:02}", k + 1),
+            Vector3::new(-10.9, top / 2.0, -9.7 + k as f32 * 0.6),
+            Vector3::new(1.1, top / 2.0, 0.3),
+            [0.80, 0.80, 0.78, 1.0],
+            EntityType::Structure,
+        ));
+    }
+
+    // Water Surface Plane (uses animated wave shader). Not solid: things sink into it.
     entities.push(Entity::new_with_type(
         "Water_Surface_Plane",
-        Vector3::new(10.0, 0.35, 10.0),
-        Vector3::new(4.8, 0.05, 4.8),
+        Vector3::new(cx, POOL_RIM_TOP_Y - 0.45, cz),
+        Vector3::new(r, 0.05, r),
         [0.1, 0.55, 0.95, 0.65], // Semi-transparent animated water
         EntityType::WaterPlane,
     ));
@@ -79,7 +120,7 @@ pub fn build_gm_construct_playground(
     // Giant Water Dispenser Bottle (Can be shot to leak water!)
     entities.push(Entity::new_with_type(
         "Giant_Water_Cooler_Bottle",
-        Vector3::new(10.0, 2.5, 10.0),
+        Vector3::new(21.0, 2.2, 10.0),
         Vector3::new(1.2, 2.2, 1.2),
         [0.2, 0.75, 1.0, 0.8], // Glass blue bottle
         EntityType::WaterBottle,
@@ -89,7 +130,7 @@ pub fn build_gm_construct_playground(
     for i in 0..3 {
         entities.push(Entity::new_with_type(
             &format!("Small_Water_Bottle_{}", i + 1),
-            Vector3::new(8.0 + (i as f32) * 1.5, 1.0, 6.0),
+            Vector3::new(8.0 + (i as f32) * 1.5, 0.7, 3.0),
             Vector3::new(0.3, 0.7, 0.3),
             [0.25, 0.8, 0.95, 0.82],
             EntityType::WaterBottle,
@@ -171,96 +212,163 @@ pub fn rebuild_physics_from_entities(
     entities: &mut [Entity],
     physics: &mut FunnyPhysicsWorld,
 ) {
-    physics.bodies.clear();
+    // Keep the simulation state of bodies whose entity still exists, so spawning
+    // or deleting one prop doesn't reset everyone else's velocity/health/water.
+    let mut previous: HashMap<u64, RigidBody> = physics
+        .bodies
+        .drain(..)
+        .filter_map(|b| b.entity_id.map(|id| (id, b)))
+        .collect();
     physics.ragdolls.clear();
+    physics.static_colliders.clear();
 
     let mut ragdoll_bones: Vec<(String, usize)> = Vec::new();
 
     for (e_idx, entity) in entities.iter_mut().enumerate() {
-        match entity.entity_type {
+        let mut body = match entity.entity_type {
             EntityType::DestructibleCrate => {
-                let mut b = RigidBody::new_box(
-                    entity.position,
-                    entity.scale,
-                    2.0,
-                    Some(e_idx),
-                );
+                let mut b = RigidBody::new_box(entity.position, entity.scale, 2.0, Some(e_idx));
                 b.is_destructible = true;
-                let b_idx = physics.bodies.len();
-                physics.bodies.push(b);
-                entity.physics_body_index = Some(b_idx);
+                b
             }
             EntityType::WaterBottle => {
-                let mut b = RigidBody::new_box(
-                    entity.position,
-                    entity.scale,
-                    1.5,
-                    Some(e_idx),
-                );
+                let mut b = RigidBody::new_box(entity.position, entity.scale, 1.5, Some(e_idx));
                 b.is_water_bottle = true;
-                let b_idx = physics.bodies.len();
-                physics.bodies.push(b);
-                entity.physics_body_index = Some(b_idx);
+                b
             }
-            EntityType::RagdollBone => {
-                let b = RigidBody::new_box(
-                    entity.position,
-                    entity.scale,
-                    1.2,
-                    Some(e_idx),
-                );
-                let b_idx = physics.bodies.len();
-                ragdoll_bones.push((entity.name.clone(), b_idx));
-                physics.bodies.push(b);
-                entity.physics_body_index = Some(b_idx);
-            }
-            EntityType::Standard => {
-                let b = RigidBody::new_box(
-                    entity.position,
-                    entity.scale,
-                    2.5,
-                    Some(e_idx),
-                );
-                let b_idx = physics.bodies.len();
-                physics.bodies.push(b);
-                entity.physics_body_index = Some(b_idx);
-            }
-            EntityType::Structure | EntityType::WaterPlane => {
+            EntityType::RagdollBone => RigidBody::new_box(entity.position, entity.scale, 1.2, Some(e_idx)),
+            EntityType::Standard => RigidBody::new_box(entity.position, entity.scale, 2.5, Some(e_idx)),
+            EntityType::Structure => {
+                physics.static_colliders.push(StaticBox::new(entity.position, entity.scale));
                 entity.physics_body_index = None;
+                continue;
             }
+            EntityType::WaterPlane => {
+                entity.physics_body_index = None;
+                continue;
+            }
+        };
+
+        if let Some(old) = previous.remove(&entity.id) {
+            body.velocity = old.velocity;
+            body.angular_velocity = old.angular_velocity;
+            body.rotation = old.rotation;
+            body.health = old.health;
+            body.liquid_level = old.liquid_level;
+            body.is_leaking = old.is_leaking;
+            body.is_sleeping = old.is_sleeping;
+            body.sleep_timer = old.sleep_timer;
+        } else {
+            body.rotation = entity.rotation;
         }
+        body.entity_id = Some(entity.id);
+
+        let b_idx = physics.bodies.len();
+        if entity.entity_type == EntityType::RagdollBone {
+            ragdoll_bones.push((entity.name.clone(), b_idx));
+        }
+        physics.bodies.push(body);
+        entity.physics_body_index = Some(b_idx);
     }
 
     // Connect Ragdoll Bone joints (Head - Torso - Arms - Legs)
     // Finding bones by suffix...
     // Hey audio dev: When this dummy slams into the floor at > 15 m/s, please play a bone-crunch sound
     // or an old-school Source engine Wilhelm scream.
-    let mut head = None;
-    let mut torso = None;
-    let mut larm = None;
-    let mut rarm = None;
-    let mut legs = None;
-
+    // Group bones by name prefix ("Ragdoll_3_Head" -> "Ragdoll_3") so every spawned
+    // ragdoll gets its own skeleton instead of only the last one being jointed.
+    let mut groups: Vec<(String, [Option<usize>; 5])> = Vec::new();
+    const PARTS: [&str; 5] = ["_Head", "_Torso", "_LeftArm", "_RightArm", "_Legs"];
     for (name, b_idx) in ragdoll_bones {
-        if name.ends_with("_Head") { head = Some(b_idx); }
-        if name.ends_with("_Torso") { torso = Some(b_idx); }
-        if name.ends_with("_LeftArm") { larm = Some(b_idx); }
-        if name.ends_with("_RightArm") { rarm = Some(b_idx); }
-        if name.ends_with("_Legs") { legs = Some(b_idx); }
+        let Some((part, suffix)) = PARTS.iter().enumerate().find(|(_, s)| name.ends_with(*s)) else {
+            continue;
+        };
+        let prefix = name[..name.len() - suffix.len()].to_string();
+        let slot = match groups.iter().position(|(p, _)| *p == prefix) {
+            Some(i) => i,
+            None => {
+                groups.push((prefix, [None; 5]));
+                groups.len() - 1
+            }
+        };
+        groups[slot].1[part] = Some(b_idx);
     }
 
-    if let (Some(h), Some(t), Some(la), Some(ra), Some(lg)) = (head, torso, larm, rarm, legs) {
-        let joints = vec![
-            JointConstraint::new(h, t, 0.8, 0.85),
-            JointConstraint::new(t, la, 0.75, 0.75),
-            JointConstraint::new(t, ra, 0.75, 0.75),
-            JointConstraint::new(t, lg, 1.1, 0.85),
-        ];
+    for (prefix, parts) in groups {
+        if let [Some(h), Some(t), Some(la), Some(ra), Some(lg)] = parts {
+            physics.ragdolls.push(Ragdoll {
+                name: prefix,
+                body_indices: vec![h, t, la, ra, lg],
+                joints: vec![
+                    JointConstraint::new(h, t, 0.8, 0.85),
+                    JointConstraint::new(t, la, 0.75, 0.75),
+                    JointConstraint::new(t, ra, 0.75, 0.75),
+                    JointConstraint::new(t, lg, 1.1, 0.85),
+                ],
+            });
+        }
+    }
+}
 
-        physics.ragdolls.push(Ragdoll {
-            name: "Default_Ragdoll".to_string(),
-            body_indices: vec![h, t, la, ra, lg],
-            joints,
-        });
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rebuild_keeps_state_of_surviving_bodies() {
+        let mut entities = Vec::new();
+        let mut physics = FunnyPhysicsWorld::new();
+        build_gm_construct_playground(&mut entities, &mut physics);
+
+        let crate_idx = entities.iter().position(|e| e.name == "Destructible_Crate_3").unwrap();
+        let b = entities[crate_idx].physics_body_index.unwrap();
+        physics.bodies[b].health = 42.0;
+        physics.bodies[b].velocity = Vector3::new(1.0, 2.0, 3.0);
+
+        // Delete an entity *before* it so every index shifts.
+        let first_crate = entities.iter().position(|e| e.name == "Destructible_Crate_1").unwrap();
+        entities.remove(first_crate);
+        rebuild_physics_from_entities(&mut entities, &mut physics);
+
+        let crate_idx = entities.iter().position(|e| e.name == "Destructible_Crate_3").unwrap();
+        let b = entities[crate_idx].physics_body_index.unwrap();
+        assert_eq!(physics.bodies[b].health, 42.0);
+        assert_eq!(physics.bodies[b].velocity, Vector3::new(1.0, 2.0, 3.0));
+        assert_eq!(physics.bodies[b].entity_index, Some(crate_idx));
+    }
+
+    #[test]
+    fn structures_become_static_colliders() {
+        let mut entities = Vec::new();
+        let mut physics = FunnyPhysicsWorld::new();
+        build_gm_construct_playground(&mut entities, &mut physics);
+        let structures = entities.iter().filter(|e| e.entity_type == EntityType::Structure).count();
+        assert_eq!(physics.static_colliders.len(), structures);
+    }
+
+    #[test]
+    fn two_ragdolls_get_two_skeletons() {
+        let mut entities = Vec::new();
+        for doll in ["A", "B"] {
+            for part in ["_Head", "_Torso", "_LeftArm", "_RightArm", "_Legs"] {
+                entities.push(Entity::new_with_type(
+                    &format!("{doll}{part}"),
+                    Vector3::new(0.0, 2.0, 0.0),
+                    Vector3::new(0.3, 0.3, 0.3),
+                    [1.0; 4],
+                    EntityType::RagdollBone,
+                ));
+            }
+        }
+        let mut physics = FunnyPhysicsWorld::new();
+        rebuild_physics_from_entities(&mut entities, &mut physics);
+        assert_eq!(physics.ragdolls.len(), 2);
+    }
+
+    #[test]
+    fn pool_point_test() {
+        assert!(point_in_pool(Vector3::new(POOL_CENTER[0], 1.0, POOL_CENTER[1])));
+        assert!(!point_in_pool(Vector3::new(POOL_CENTER[0], 3.0, POOL_CENTER[1])));
+        assert!(!point_in_pool(Vector3::new(0.0, 1.0, 0.0)));
     }
 }

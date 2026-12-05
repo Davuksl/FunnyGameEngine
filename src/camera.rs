@@ -174,8 +174,9 @@ impl CameraController {
 
     pub fn process_mouse(&mut self, mouse_dx: f64, mouse_dy: f64) {
         if self.active {
-            self.rotate_horizontal = mouse_dx as f32;
-            self.rotate_vertical = mouse_dy as f32;
+            // Accumulate: several cursor events can arrive within one frame.
+            self.rotate_horizontal += mouse_dx as f32;
+            self.rotate_vertical += mouse_dy as f32;
         }
     }
 
@@ -208,9 +209,11 @@ impl CameraController {
             camera.position.y -= actual_speed * dt;
         }
 
-        // Mouse rotation
-        camera.yaw += Rad(self.rotate_horizontal) * self.sensitivity * dt;
-        camera.pitch += Rad(-self.rotate_vertical) * self.sensitivity * dt;
+        // Mouse rotation: pixels -> radians. Not scaled by dt, otherwise look speed
+        // changes with framerate (mouse deltas are already "per frame").
+        const RADIANS_PER_PIXEL: f32 = 0.006;
+        camera.yaw += Rad(self.rotate_horizontal * self.sensitivity * RADIANS_PER_PIXEL);
+        camera.pitch += Rad(-self.rotate_vertical * self.sensitivity * RADIANS_PER_PIXEL);
 
         // Apply procedural trauma screen shake (decaying non-linear shake)
         if self.trauma > 0.001 {

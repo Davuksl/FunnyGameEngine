@@ -17,3 +17,10 @@ env_logger = "0.11"
 instant = "0.1"
 image = { version = "0.24", default-features = false, features = ["png", "jpeg"] }
 tobj = { version = "4.0", default-features = false }
+steamworks = { version = "0.13.1", optional = true }
+
+[features]
+# Steam multiplayer. Builds without Steam installed (the SDK is bundled), but the
+# game falls back to solo play if the Steam client isn't running.
+default = ["steam"]
+steam = ["dep:steamworks"]

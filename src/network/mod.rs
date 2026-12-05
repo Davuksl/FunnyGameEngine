@@ -1,3 +1,10 @@
+//! Networking: wire protocol, transports (Steam P2P / loopback) and the co-op session.
+pub mod protocol;
+pub mod session;
+#[cfg(feature = "steam")]
+pub mod steam;
+pub mod transport;
+
 use cgmath::Vector3;
 use crate::types::NetworkSyncPacket;
 
